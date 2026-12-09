@@ -82,7 +82,10 @@ Ordered by risk. Items marked `[!]` need external infrastructure.
       `services/search/src/normalize.ts`, added whitespace/AND tokenization,
       Bengali digit/zero-width/nukta normalization, LIKE escaping, bounded
       type/sort/pagination parsing and 21 unit tests (2026-10-25).
-- [ ] AI provider configuration and human escalation path.
+- [x] AI human escalation path: `requiresHuman` flags open urgent `safety`
+      support tickets (2026-12-09, checkpoint 29).
+- [!] AI provider credentials (`AI_GATEWAY_URL`/`AI_GATEWAY_API_KEY`) — external
+      secret required; code path is env-driven and documented.
 - [ ] KPI collection pipeline from persisted data.
 - [ ] Pilot cohort/training/support rota; execution remains NOT STARTED.
 
@@ -337,6 +340,27 @@ Ordered by risk. Items marked `[!]` need external infrastructure.
   production build includes `/search`, workspace typecheck 36/36, tests 51/51
   tasks, lint 32/32 (0 errors). PostgreSQL, Docker and Playwright gates remain
   BLOCKED in this sandbox.
+
+## Checkpoint 29 — AI human escalation path — COMPLETE 2026-12-09
+
+- [x] `sendMessageHandler` calls `escalateSafely` whenever `assessSafety`
+      returns `requiresHuman` (crisis or abuse), on both blocked and allowed
+      paths.
+- [x] `buildEscalationTicket` (pure) builds an urgent `safety` ticket subject
+      and description; `createEscalationTicket` writes `support_tickets` plus an
+      internal `support_ticket_messages` note with a 60-minute SLA, scoped to
+      the caller's organization. Only the PII-redacted excerpt is stored.
+- [x] Escalation is best-effort: ticketing failure never blocks the reply and
+      is audited via `recordAuditEvent` (`action: 'escalation'`).
+- [x] 3 new `buildEscalationTicket` tests; ai suite 21/21.
+- [x] Fixed audit gate regression: `cross-spawn` (critical + 2 high) and `ws`
+      (high) advisories via pnpm overrides `^7.1.1` / `^8.23.0` (dev-only
+      transitive deps through eslint/jsdom); `pnpm audit --audit-level=high`
+      passes with 14 moderate remaining.
+- [x] Evidence: typecheck 36/36, lint 32/32 (0 errors), tests 51/51 tasks,
+      build 29/29 (Next.js 16.4.3 production build), `db:check` 6 migrations,
+      `ops:test` and `format:check` PASS, audit PASS. PostgreSQL, Docker and
+      Playwright gates remain BLOCKED in this sandbox.
 
 ## Definition of done for this run
 

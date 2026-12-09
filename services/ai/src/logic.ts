@@ -228,3 +228,40 @@ export function crisisResponse(counselorUrl?: string): { message: string; action
     ],
   };
 }
+
+// ---------------------------------------------------------------------------
+// Human escalation
+// ---------------------------------------------------------------------------
+
+/** Support-desk SLA for an urgent escalation ticket (matches support service). */
+export const ESCALATION_SLA_MINUTES = 60;
+
+export const ESCALATION_CATEGORY = 'safety';
+
+/**
+ * Builds the staff-facing support ticket payload for a conversation flagged
+ * `requiresHuman`. The excerpt must already be PII-redacted; the ticket body
+ * never contains the raw user message.
+ */
+export function buildEscalationTicket(input: {
+  categories: readonly SafetyCategory[];
+  conversationId: string;
+  redactedExcerpt: string;
+}): { subject: string; description: string; category: string; priority: 'urgent' } {
+  const categories = input.categories.length ? input.categories.join(', ') : 'requires_human';
+  const excerpt = input.redactedExcerpt.replace(/\s+/g, ' ').trim().slice(0, 1_000);
+  return {
+    subject: `AI safety escalation: ${categories}`.slice(0, 200),
+    description: [
+      'An AI conversation was flagged for human review.',
+      `Categories: ${categories}`,
+      `Conversation: ${input.conversationId}`,
+      excerpt ? `Redacted excerpt: ${excerpt}` : null,
+      'Please follow up with the student through the support desk or a counsellor.',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+    category: ESCALATION_CATEGORY,
+    priority: 'urgent',
+  };
+}

@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "project": "EduNet",
   "purpose": "Canonical resumable execution state for autonomous agents. Update after every meaningful checkpoint.",
-  "lastUpdated": "2026-10-27T05:20:00Z",
+  "lastUpdated": "2026-12-09T18:40:00Z",
   "repository": {
     "path": "/vercel/share/v0-project",
     "remote": "https://github.com/iscexpo-dev/EduNet.git",
@@ -20,7 +20,7 @@
   },
   "environment": {
     "os": "linux",
-    "node": "v24.16.0",
+    "node": "v24.22.2",
     "pnpm": "8.15.0",
     "postgresAvailable": false,
     "dockerAvailable": false,
@@ -62,17 +62,17 @@
     "unitTests": {
       "status": "PASS",
       "command": "pnpm turbo run test --concurrency=2",
-      "evidence": "51/51 tasks; config 18 tests, search 28 tests (incl. 4 trigram + 5 parseBoolean tests), platform 39, analytics 19 and content 46 tests; all suites pass (2026-10-27)"
+      "evidence": "51/51 tasks; ai 21 tests (incl. 3 escalation-ticket tests), platform 39, analytics 19, content 46, identity 56; all suites pass (2026-12-09)"
     },
     "build": {
       "status": "PASS",
       "command": "pnpm --filter @edunet/web build && pnpm --filter @edunet/content build",
-      "evidence": "Next.js 16.4.3 Turbopack production build includes /library, /search and /attendance; config, search, content/analytics/platform tsc builds pass (2026-10-27)"
+      "evidence": "Next.js 16.4.3 Turbopack production build via turbo build graph (29/29 tasks) includes all routes; all service tsc builds pass (2026-12-09)"
     },
     "audit": {
       "status": "PASS",
       "command": "pnpm audit --audit-level=high",
-      "evidence": "0 high/critical after body-parser override; 1 moderate dev-only"
+      "evidence": "0 high/critical after cross-spawn ^7.1.1 and ws ^8.23.0 overrides (dev-only transitive deps via eslint/jsdom); 14 moderate remain (2026-12-09)"
     },
     "migrationStaticCheck": {
       "status": "PASS",
@@ -193,7 +193,7 @@
     },
     "ai": {
       "status": "PARTIAL",
-      "gap": "Consent/safety/quota/audit backend; no UI; provider unconfigured"
+      "gap": "Consent/safety/quota/audit backend; requiresHuman flags now open urgent 'safety' support tickets with PII-redacted excerpts for human follow-up (2026-12-09); no UI; provider credentials unconfigured"
     },
     "support": {
       "status": "PARTIAL",
@@ -289,10 +289,10 @@
     }
   },
   "activeCheckpoint": {
-    "id": "checkpoint-28-search-ui-page",
-    "description": "Added a student/teacher/parent /search UI page calling GET /api/search with type filter, facets toggle, grouped results (courses/people/assignments), facet counts, search/facet delete actions, and loading/error/empty states. Linked Search from the student, teacher, parent and admin dashboard cards.",
-    "startedAt": "2026-10-27T05:00:00Z",
-    "completedAt": "2026-10-27T05:10:00Z",
+    "id": "checkpoint-29-ai-human-escalation",
+    "description": "Wired the AI human escalation path: messages flagged requiresHuman (crisis/abuse) now open an urgent 'safety' support ticket (60-minute SLA, internal note with conversation id and PII-redacted excerpt) via createEscalationTicket, best-effort with audit; added buildEscalationTicket policy + 3 tests; fixed audit gate with cross-spawn/ws overrides.",
+    "startedAt": "2026-12-09T18:20:00Z",
+    "completedAt": "2026-12-09T18:40:00Z",
     "status": "COMPLETE"
   },
   "checkpoints": [
@@ -786,6 +786,31 @@
         "todo/ACTIVE-PLAN.md",
         "PROGRESS_STATE.json"
       ]
+    },
+    {
+      "id": "checkpoint-29-ai-human-escalation",
+      "at": "2026-12-09T18:40:00Z",
+      "summary": "Closed the AI human-escalation gap: sendMessageHandler now calls escalateSafely whenever assessSafety returns requiresHuman (crisis or abuse), on both the blocked and allowed paths. buildEscalationTicket (pure, tested) produces an urgent 'safety' ticket subject/description; createEscalationTicket writes support_tickets + an internal support_ticket_messages note with a 60-minute SLA, scoped to the caller's organization. Only the PII-redacted excerpt is stored; ticketing failure never blocks the reply and is audited. Also fixed the dependency audit gate: new cross-spawn (critical+2 high) and ws (high) advisories resolved via pnpm overrides ^7.1.1 / ^8.23.0 (dev-only transitive deps).",
+      "evidence": [
+        "turbo run typecheck: 36/36 tasks, 0 errors",
+        "turbo run lint: 32/32 tasks, 0 errors (pre-existing warnings only)",
+        "turbo run test: 51/51 tasks; ai suite 21/21 incl. 3 new buildEscalationTicket tests",
+        "turbo run build: 29/29 tasks incl. Next.js 16.4.3 production build",
+        "pnpm db:check: 6 migrations consistent (live check skipped, no DATABASE_URL)",
+        "pnpm ops:test PASS; pnpm format:check PASS",
+        "pnpm audit --audit-level=high PASS (14 moderate dev-only remain)"
+      ],
+      "artifacts": [
+        "services/ai/src/logic.ts",
+        "services/ai/src/logic.test.ts",
+        "services/ai/src/db.ts",
+        "services/ai/src/handlers.ts",
+        "package.json",
+        "pnpm-lock.yaml",
+        "docs/api/endpoints.md",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
     }
   ],
   "blockers": [
@@ -815,7 +840,7 @@
     }
   ],
   "nextActions": [
-    "Configure the AI provider and staff the human escalation path.",
+    "Configure real AI provider credentials (AI_GATEWAY_URL/AI_GATEWAY_API_KEY) — external secret required; escalation path to support desk is now implemented.",
     "Wire the KPI collection pipeline from persisted data.",
     "Close remaining security hardening: DAST and MFA/SSO."
   ],

@@ -9,7 +9,10 @@ import {
   aiPromptTemplates,
   aiUsageDaily,
   consentRecords,
+  supportTicketMessages,
+  supportTickets,
 } from '@edunet/database';
+import { ESCALATION_SLA_MINUTES } from './logic';
 import { createHash } from 'node:crypto';
 
 let client: postgres.Sql | null = null;
@@ -342,6 +345,45 @@ export async function recordUsage(input: {
     })
     .returning();
   return row!;
+}
+
+/**
+ * Opens an urgent 'safety' support ticket so a human follows up on a flagged
+ * AI conversation. Writes into the shared support desk tables; the support
+ * service remains the authority for ticket workflow once created.
+ */
+export async function createEscalationTicket(input: {
+  organizationId: string;
+  userId: string;
+  subject: string;
+  description: string;
+  category: string;
+}) {
+  const db = getDb();
+  const createdAt = new Date();
+  return db.transaction(async (tx) => {
+    const [ticket] = await tx
+      .insert(supportTickets)
+      .values({
+        organizationId: input.organizationId,
+        userId: input.userId,
+        subject: input.subject,
+        description: input.description,
+        category: input.category,
+        priority: 'urgent',
+        slaDueAt: new Date(createdAt.getTime() + ESCALATION_SLA_MINUTES * 60_000),
+        createdAt,
+      })
+      .returning();
+    await tx.insert(supportTicketMessages).values({
+      ticketId: ticket!.id,
+      authorId: input.userId,
+      body: input.description,
+      isInternal: true,
+      createdAt,
+    });
+    return ticket!;
+  });
 }
 
 export async function hasAiConsent(organizationId: string, userId: string): Promise<boolean> {

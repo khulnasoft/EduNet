@@ -264,7 +264,9 @@ unknown fields (including `courseId`, `moduleId` and `deletedAt`) are ignored.
 
 `AI_REQUIRE_CONSENT` defaults to true in production. Every call is scoped to the
 authenticated user and organization. A recorded, unrevoked `ai_processing`
-consent is required; unsafe or crisis input bypasses model generation.
+consent is required; unsafe or crisis input bypasses model generation. Messages
+flagged `requiresHuman` (crisis or abuse) also open an urgent `safety` support
+ticket so a human follows up; the ticket carries only the PII-redacted excerpt.
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|
