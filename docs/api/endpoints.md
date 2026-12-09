@@ -209,6 +209,12 @@ code returns `code: "mfa_invalid"`. Recovery codes are single-use. Secrets are
 stored AES-256-GCM encrypted with a key derived from `JWT_SECRET`; only
 SHA-256 hashes of recovery codes are persisted.
 
+A successful login response may include `suspiciousLogin: true` and a
+`securityFlags` array (`new_ip_address`, `new_device`,
+`post_failure_success`) when the IP/device context is unseen in the last 90
+days of successful logins or follows a burst of failures; the same flags are
+recorded as a `suspicious_login` audit event.
+
 ## Courses extensions (`/api/courses`)
 
 | Method | Endpoint | Auth | Description |

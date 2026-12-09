@@ -31,8 +31,11 @@ import {
   sha256Hex,
   anonymizeIp,
   evaluateLockout,
+  detectSuspiciousLogin,
   tokenTtlMs,
   normalizeEmail,
+  SUSPICIOUS_FAILURE_WINDOW_MS,
+  SUSPICIOUS_LOGIN_LOOKBACK_MS,
 } from './security';
 import type { AuthRequest } from './middleware';
 import { clearAuthCookies, readCookie, setAuthCookies, REFRESH_COOKIE } from './cookies';
@@ -65,6 +68,7 @@ import {
   revokeSession,
   revokeAllSessions,
   listAuditEvents,
+  listRecentLoginContexts,
   getMfaCredential,
   upsertMfaSecret,
   setMfaRecoveryCodes,
@@ -251,6 +255,32 @@ export async function loginHandler(req: Request, res: Response) {
       }
     }
 
+    // Suspicious-login heuristics: flag unseen IP/device contexts and
+    // successes that immediately follow a burst of failures. Detection runs
+    // before the login_success audit row is written so the current attempt is
+    // not counted as its own "known" context.
+    const priorContexts = await listRecentLoginContexts(user.id, SUSPICIOUS_LOGIN_LOOKBACK_MS);
+    const recentFailures = (
+      await listRecentFailedLogins({ userId: user.id }, SUSPICIOUS_FAILURE_WINDOW_MS)
+    ).length;
+    const suspicious = detectSuspiciousLogin({
+      priorContexts,
+      ipHash,
+      userAgent,
+      recentFailureCount: recentFailures,
+    });
+    if (suspicious.suspicious) {
+      await recordAuditEvent({
+        userId: user.id,
+        organizationId: user.organizationId,
+        eventType: 'suspicious_login',
+        outcome: 'success',
+        ipHash,
+        userAgent: userAgent,
+        metadata: { flags: suspicious.flags },
+      });
+    }
+
     const token = generateAccessToken({
       userId: user.id,
       role: user.role,
@@ -278,6 +308,8 @@ export async function loginHandler(req: Request, res: Response) {
     res.json({
       token,
       refreshToken,
+      suspiciousLogin: suspicious.suspicious,
+      securityFlags: suspicious.flags.length > 0 ? suspicious.flags : undefined,
       user: {
         id: user.id,
         email: user.email,

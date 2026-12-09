@@ -11,15 +11,22 @@ export default function LoginPage() {
   const [mfaCode, setMfaCode] = useState('');
   const [mfaRequired, setMfaRequired] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     setIsLoading(true);
 
     try {
-      await login(email, password, mfaCode || undefined);
+      const result = await login(email, password, mfaCode || undefined);
+      if (result?.suspiciousLogin) {
+        setNotice(
+          'This login was flagged as unusual (new network or device, or repeated failed attempts). If this was not you, change your password and review your sessions in Settings.',
+        );
+      }
     } catch (err: any) {
       if (err?.code === 'mfa_required' || err?.code === 'mfa_invalid') {
         setMfaRequired(true);
@@ -68,6 +75,7 @@ export default function LoginPage() {
               />
             )}
             {error && <div className="text-red-600 text-sm">{error}</div>}
+            {notice && <div className="text-amber-700 text-sm">{notice}</div>}
             <Button
               type="submit"
               variant="primary"

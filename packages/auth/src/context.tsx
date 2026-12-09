@@ -20,7 +20,11 @@ export interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string, mfaCode?: string) => Promise<void>;
+  login: (
+    email: string,
+    password: string,
+    mfaCode?: string,
+  ) => Promise<{ suspiciousLogin?: boolean; securityFlags?: string[] }>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => void;
 }
@@ -89,7 +93,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = async (email: string, password: string, mfaCode?: string) => {
+  const login = async (
+    email: string,
+    password: string,
+    mfaCode?: string,
+  ): Promise<{ suspiciousLogin?: boolean; securityFlags?: string[] }> => {
     const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
       method: 'POST',
       credentials: 'include',
@@ -104,9 +112,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       throw err;
     }
 
-    const data = (await response.json()) as { token: string; user: User };
+    const data = (await response.json()) as {
+      token: string;
+      user: User;
+      suspiciousLogin?: boolean;
+      securityFlags?: string[];
+    };
     setToken(data.token);
     setUser(data.user);
+    return { suspiciousLogin: data.suspiciousLogin, securityFlags: data.securityFlags };
   };
 
   const register = async (data: RegisterData) => {

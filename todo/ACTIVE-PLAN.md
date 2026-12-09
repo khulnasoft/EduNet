@@ -90,8 +90,11 @@ Ordered by risk. Items marked `[!]` need external infrastructure.
       snapshots/warehouse export remain open.
 - [x] TOTP MFA: `user_mfa_credentials` table, `/api/auth/mfa/*` endpoints,
       encrypted secrets, single-use recovery codes, login `mfaCode` flow,
-      `/settings` enrollment UI (2026-12-09, checkpoint 31). OAuth/SSO and
-      DAST remain open.
+      `/settings` enrollment UI (2026-12-09, checkpoint 31).
+- [x] Suspicious-login detection: login compares IP/device context against
+      90-day history and flags `new_ip_address`, `new_device`,
+      `post_failure_success`; `suspicious_login` audit event + client notice
+      (2026-12-09, checkpoint 32). OAuth/SSO and DAST remain open.
 - [!] AI provider credentials (`AI_GATEWAY_URL`/`AI_GATEWAY_API_KEY`) — external
       secret required; code path is env-driven and documented.
 - [ ] Pilot cohort/training/support rota; execution remains NOT STARTED.

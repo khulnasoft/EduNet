@@ -136,3 +136,69 @@ describe('email normalisation', () => {
     expect(normalizeEmail('  Student.Name@School.EDU ')).toBe('student.name@school.edu');
   });
 });
+
+describe('deviceSignature', () => {
+  it('extracts browser/os families and ignores versions', async () => {
+    const { deviceSignature } = await import('./security');
+    expect(deviceSignature('Mozilla/5.0 (Windows NT 10.0) Chrome/120.0 Safari/537')).toBe(
+      'chrome/windows',
+    );
+    expect(deviceSignature('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Version/17 Mobile/15 Safari/604')).toBe(
+      'safari/ios',
+    );
+    expect(deviceSignature('curl/8.0')).toBe('bot/other');
+    expect(deviceSignature(null)).toBeNull();
+  });
+});
+
+describe('detectSuspiciousLogin', () => {
+  const prior = [
+    { ipHash: 'ip-a', userAgent: 'Mozilla/5.0 Chrome/120 Windows' },
+    { ipHash: 'ip-b', userAgent: 'Mozilla/5.0 Firefox/121 Mac OS X' },
+  ];
+
+  it('returns clean when there is no prior history', async () => {
+    const { detectSuspiciousLogin } = await import('./security');
+    const result = detectSuspiciousLogin({
+      priorContexts: [],
+      ipHash: 'new-ip',
+      userAgent: 'Totally New Agent/1.0',
+      recentFailureCount: 10,
+    });
+    expect(result).toEqual({ suspicious: false, flags: [] });
+  });
+
+  it('returns clean for a known IP and device', async () => {
+    const { detectSuspiciousLogin } = await import('./security');
+    const result = detectSuspiciousLogin({
+      priorContexts: prior,
+      ipHash: 'ip-a',
+      userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64) Chrome/999.0 Safari/537',
+      recentFailureCount: 0,
+    });
+    expect(result.suspicious).toBe(false);
+  });
+
+  it('flags a new IP and a new device independently', async () => {
+    const { detectSuspiciousLogin } = await import('./security');
+    const result = detectSuspiciousLogin({
+      priorContexts: prior,
+      ipHash: 'ip-new',
+      userAgent: 'Mozilla/5.0 (Linux; Android 14) Chrome/120 Mobile',
+      recentFailureCount: 0,
+    });
+    expect(result.flags).toEqual(['new_ip_address', 'new_device']);
+    expect(result.suspicious).toBe(true);
+  });
+
+  it('flags a success after the failure threshold', async () => {
+    const { detectSuspiciousLogin, SUSPICIOUS_FAILURE_THRESHOLD } = await import('./security');
+    const result = detectSuspiciousLogin({
+      priorContexts: prior,
+      ipHash: 'ip-a',
+      userAgent: 'Mozilla/5.0 Chrome/120 Windows',
+      recentFailureCount: SUSPICIOUS_FAILURE_THRESHOLD,
+    });
+    expect(result.flags).toEqual(['post_failure_success']);
+  });
+});

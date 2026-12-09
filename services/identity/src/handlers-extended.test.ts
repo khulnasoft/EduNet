@@ -8,6 +8,7 @@ vi.mock('./db', () => {
     createUser: vi.fn(),
     recordAuditEvent: vi.fn(),
     listRecentFailedLogins: vi.fn(async () => []),
+    listRecentLoginContexts: vi.fn(async () => []),
     createIdentityToken: vi.fn(),
     findUnusedIdentityToken: vi.fn(),
     markIdentityTokenUsed: vi.fn(),
@@ -53,6 +54,7 @@ import {
   createSession,
   getMfaCredential,
   consumeRecoveryCode,
+  listRecentLoginContexts,
 } from './db';
 import { hashPassword } from './auth';
 import { encryptSecret, generateRecoveryCodes, sha256Hex, totpCode } from './mfa';
@@ -355,5 +357,100 @@ describe('login with MFA', () => {
     expect((last().body as { token?: string }).token).toBeTruthy();
     expect(consumeRecoveryCode).toHaveBeenCalledWith('user-mfa', hashes[0]);
     expect(sha256Hex(codes[0]!)).toBe(hashes[0]);
+  });
+});
+
+describe('suspicious-login detection', () => {
+  const PASSWORD = 'Correct-Horse-1';
+  let passwordHash: string;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    process.env.JWT_SECRET = TEST_ENV.JWT_SECRET;
+    process.env.BCRYPT_COST = '4';
+    passwordHash = await hashPassword(PASSWORD);
+    vi.mocked(getMfaCredential).mockResolvedValue(null as never);
+    vi.mocked(listRecentFailedLogins).mockResolvedValue([] as never);
+    vi.mocked(listRecentLoginContexts).mockResolvedValue([] as never);
+  });
+
+  function knownUser() {
+    return {
+      id: 'user-susp',
+      email: 'susp@school.edu',
+      organizationId: 'org-1',
+      passwordHash,
+      role: 'student',
+    } as never;
+  }
+
+  it('flags and audits a login from an unseen IP', async () => {
+    vi.mocked(findUserByEmail).mockResolvedValue(knownUser());
+    vi.mocked(listRecentLoginContexts).mockResolvedValue([
+      { ipHash: 'known-ip-hash', userAgent: 'Mozilla/5.0 Chrome/120 Windows' },
+    ] as never);
+    const { res, last } = fakeRes();
+    await loginHandler(
+      fakeReq({
+        body: { email: 'susp@school.edu', password: PASSWORD },
+        headers: { 'user-agent': 'Mozilla/5.0 Chrome/120 Windows' },
+      }),
+      res as never,
+    );
+    const body = last().body as { suspiciousLogin?: boolean; securityFlags?: string[] };
+    expect(body.suspiciousLogin).toBe(true);
+    expect(body.securityFlags).toEqual(['new_ip_address']);
+    expect(recordAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ eventType: 'suspicious_login', outcome: 'success' }),
+    );
+  });
+
+  it('does not flag a returning context and writes no suspicious audit', async () => {
+    const { anonymizeIp } = await import('./security');
+    vi.mocked(findUserByEmail).mockResolvedValue(knownUser());
+    vi.mocked(listRecentLoginContexts).mockResolvedValue([
+      {
+        ipHash: anonymizeIp('203.0.113.9'),
+        userAgent: 'Mozilla/5.0 Chrome/120 Windows',
+      },
+    ] as never);
+    const { res, last } = fakeRes();
+    await loginHandler(
+      fakeReq({
+        body: { email: 'susp@school.edu', password: PASSWORD },
+        headers: { 'user-agent': 'Mozilla/5.0 Chrome/120 Windows' },
+      }),
+      res as never,
+    );
+    const body = last().body as { suspiciousLogin?: boolean };
+    expect(body.suspiciousLogin).toBe(false);
+    expect(recordAuditEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ eventType: 'suspicious_login' }),
+    );
+  });
+
+  it('flags a success after repeated failures', async () => {
+    vi.mocked(findUserByEmail).mockResolvedValue(knownUser());
+    vi.mocked(listRecentLoginContexts).mockResolvedValue([
+      { ipHash: 'known-ip-hash', userAgent: 'Mozilla/5.0 Chrome/120 Windows' },
+    ] as never);
+    const { anonymizeIp } = await import('./security');
+    vi.mocked(listRecentFailedLogins).mockResolvedValue(
+      [0, 1, 2].map((i) => ({
+        userId: 'user-susp',
+        ipHash: anonymizeIp('203.0.113.9'),
+        at: Date.now() - i * 60_000,
+      })) as never,
+    );
+    const { res, last } = fakeRes();
+    await loginHandler(
+      fakeReq({
+        body: { email: 'susp@school.edu', password: PASSWORD },
+        headers: { 'user-agent': 'Mozilla/5.0 Chrome/120 Windows' },
+      }),
+      res as never,
+    );
+    const body = last().body as { securityFlags?: string[] };
+    expect(body.securityFlags).toContain('post_failure_success');
   });
 });

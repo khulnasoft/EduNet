@@ -130,3 +130,93 @@ export const SUPPORTED_TOKEN_KINDS: readonly string[] = [
 export function isSupportedTokenKind(kind: string): kind is TokenKind {
   return SUPPORTED_TOKEN_KINDS.includes(kind);
 }
+
+// ---------------------------------------------------------------------------
+// Suspicious-login detection
+// ---------------------------------------------------------------------------
+
+export type SuspiciousLoginFlag =
+  | 'new_ip_address'
+  | 'new_device'
+  | 'post_failure_success';
+
+export interface LoginContext {
+  ipHash: string | null;
+  userAgent: string | null;
+}
+
+export interface SuspiciousLoginResult {
+  suspicious: boolean;
+  flags: SuspiciousLoginFlag[];
+}
+
+/** How far back successful logins count as "known" context. */
+export const SUSPICIOUS_LOGIN_LOOKBACK_MS = 90 * 24 * 60 * 60 * 1000;
+/** Failures within this window preceding a success raise post_failure_success. */
+export const SUSPICIOUS_FAILURE_WINDOW_MS = 15 * 60 * 1000;
+export const SUSPICIOUS_FAILURE_THRESHOLD = 3;
+
+/**
+ * Coarse device signature: browser family + OS family extracted from the
+ * user agent. Exact UA strings drift (versions, extensions); the family pair
+ * is stable enough to distinguish "same device" from "new device".
+ */
+export function deviceSignature(userAgent: string | null | undefined): string | null {
+  if (!userAgent) return null;
+  const ua = userAgent.toLowerCase();
+  const browser = /edg\//.test(ua)
+    ? 'edge'
+    : /opr\/|opera/.test(ua)
+      ? 'opera'
+      : /chrome\//.test(ua) && !/chromium/.test(ua)
+        ? 'chrome'
+        : /firefox\//.test(ua)
+          ? 'firefox'
+          : /safari\//.test(ua)
+            ? 'safari'
+            : /curl|python|postman|node-fetch|axios/.test(ua)
+              ? 'bot'
+              : 'other';
+  const os = /windows/.test(ua)
+    ? 'windows'
+    : /android/.test(ua)
+      ? 'android'
+      : /(iphone|ipad|ipod)/.test(ua)
+        ? 'ios'
+        : /mac os|macintosh/.test(ua)
+          ? 'macos'
+          : /linux/.test(ua)
+            ? 'linux'
+            : 'other';
+  return `${browser}/${os}`;
+}
+
+/**
+ * Flags a successful login as suspicious when the network/device context is
+ * unseen in the lookback window or when it follows a burst of failures.
+ * A user with no prior history is not flagged — everything would be "new".
+ */
+export function detectSuspiciousLogin(input: {
+  priorContexts: LoginContext[];
+  ipHash: string | null;
+  userAgent: string | null;
+  recentFailureCount: number;
+}): SuspiciousLoginResult {
+  const { priorContexts, ipHash, userAgent, recentFailureCount } = input;
+  if (priorContexts.length === 0) {
+    return { suspicious: false, flags: [] };
+  }
+
+  const flags: SuspiciousLoginFlag[] = [];
+  const knownIps = new Set(priorContexts.map((c) => c.ipHash).filter(Boolean));
+  const knownDevices = new Set(
+    priorContexts.map((c) => deviceSignature(c.userAgent)).filter(Boolean),
+  );
+
+  if (ipHash && !knownIps.has(ipHash)) flags.push('new_ip_address');
+  const signature = deviceSignature(userAgent);
+  if (signature && !knownDevices.has(signature)) flags.push('new_device');
+  if (recentFailureCount >= SUSPICIOUS_FAILURE_THRESHOLD) flags.push('post_failure_success');
+
+  return { suspicious: flags.length > 0, flags };
+}

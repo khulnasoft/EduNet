@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "project": "EduNet",
   "purpose": "Canonical resumable execution state for autonomous agents. Update after every meaningful checkpoint.",
-  "lastUpdated": "2026-12-09T19:05:00Z",
+  "lastUpdated": "2026-12-09T19:20:00Z",
   "repository": {
     "path": "/vercel/share/v0-project",
     "remote": "https://github.com/iscexpo-dev/EduNet.git",
@@ -289,10 +289,10 @@
     }
   },
   "activeCheckpoint": {
-    "id": "checkpoint-31-totp-mfa",
-    "description": "Added optional TOTP MFA end-to-end: user_mfa_credentials table (migration 0006), AES-256-GCM-encrypted secrets keyed from JWT_SECRET, single-use SHA-256-hashed recovery codes, /api/auth/mfa/{setup,enable,disable,status} endpoints, login mfaCode flow returning mfa_required/mfa_invalid without issuing tokens, web login MFA field, /settings enrollment UI, RFC 6238 unit tests + login MFA handler tests.",
-    "startedAt": "2026-12-09T18:55:00Z",
-    "completedAt": "2026-12-09T19:05:00Z",
+    "id": "checkpoint-32-suspicious-login-detection",
+    "description": "Suspicious-login detection on identity login: pure detectSuspiciousLogin/deviceSignature flags new_ip_address, new_device (browser/OS signature vs 90d audit history) and post_failure_success (>=3 failures/15min); suspicious_login audit event + suspiciousLogin/securityFlags in login response; web login surfaces an unusual-login notice.",
+    "startedAt": "2026-12-09T19:10:00Z",
+    "completedAt": "2026-12-09T19:20:00Z",
     "status": "COMPLETE"
   },
   "checkpoints": [
@@ -867,6 +867,58 @@
         "docs/api/endpoints.md",
         "docs/security/security.md"
       ]
+    },
+    {
+      "id": "checkpoint-32-suspicious-login-detection",
+      "at": "2026-12-09T19:15:00Z",
+      "summary": "Suspicious-login detection shipped in the identity service. security.ts gains deviceSignature (coarse browser/OS family from user agent) and detectSuspiciousLogin: compares the current HMAC'd IP hash and device signature against the user's successful-login audit contexts from the last 90 days (listRecentLoginContexts), and counts failures in the last 15 minutes (listRecentFailedLogins). Flags: new_ip_address, new_device, post_failure_success (>=3 failures). Users with no prior history are never flagged. loginHandler runs detection after password+MFA verification and before writing the login_success audit row (so the current attempt is not its own known context); flagged logins record a suspicious_login audit event and the response carries suspiciousLogin/securityFlags. packages/auth login() returns the flag; the login page shows an amber notice advising password change/session review. AuditEventType extended with suspicious_login.",
+      "evidence": [
+        "turbo run typecheck: 36/36 tasks, 0 errors",
+        "turbo run lint: 32/32 tasks, 0 errors (pre-existing warnings only)",
+        "turbo run test --concurrency=2: 51/51 tasks; identity 83/83 incl. 8 new suspicious-login tests (4 pure policy + 3 handler + deviceSignature)",
+        "turbo run build --concurrency=2: 29/29 tasks incl. Next.js 16.4.6 production build",
+        "pnpm db:check: 7 migrations consistent (live check skipped, no DATABASE_URL)",
+        "pnpm ops:test PASS; pnpm format:check PASS",
+        "pnpm audit --audit-level=high PASS (7 moderate dev-only remain)"
+      ],
+      "artifacts": [
+        "services/identity/src/security.ts",
+        "services/identity/src/security.test.ts",
+        "services/identity/src/db.ts",
+        "services/identity/src/handlers.ts",
+        "services/identity/src/handlers-extended.test.ts",
+        "packages/auth/src/context.tsx",
+        "apps/web/src/app/login/page.tsx",
+        "docs/api/endpoints.md",
+        "docs/security/security.md"
+      ]
+    },
+    {
+      "id": "checkpoint-32-suspicious-login-detection",
+      "at": "2026-12-09T19:20:00Z",
+      "summary": "Added suspicious-login detection to POST /api/auth/login. Pure policy in security.ts: deviceSignature() reduces user agents to browser/OS families; detectSuspiciousLogin() compares the current HMAC'd IP hash and device signature against the user's login_success audit contexts from the last 90 days (new db helper listRecentLoginContexts) and counts failures in the last 15 minutes via listRecentFailedLogins. Flags: new_ip_address, new_device, post_failure_success (>=3 failures). First-time users (no history) are never flagged. loginHandler runs detection after password+MFA verification but before writing the login_success audit row so the current attempt is not its own known context; flagged logins write a suspicious_login audit event (new AuditEventType) with flags metadata and the response includes suspiciousLogin/securityFlags. packages/auth login() returns the flag; login page shows an amber notice advising password change/session review. Docs updated.",
+      "evidence": [
+        "turbo run typecheck: 36/36 tasks, 0 errors",
+        "turbo run lint: 32/32 tasks, 0 errors (pre-existing warnings only)",
+        "turbo run test --concurrency=2: 51/51 tasks; identity 83/83 incl. 8 new suspicious-login tests (deviceSignature, detectSuspiciousLogin x4, handler x3)",
+        "turbo run build --concurrency=2: 29/29 tasks incl. Next.js 16.4.6 production build",
+        "pnpm db:check: 7 migrations consistent (live check skipped, no DATABASE_URL)",
+        "pnpm ops:test PASS; pnpm format:check PASS",
+        "pnpm audit --audit-level=high PASS (7 moderate dev-only remain)"
+      ],
+      "artifacts": [
+        "services/identity/src/security.ts",
+        "services/identity/src/security.test.ts",
+        "services/identity/src/db.ts",
+        "services/identity/src/handlers.ts",
+        "services/identity/src/handlers-extended.test.ts",
+        "packages/auth/src/context.tsx",
+        "apps/web/src/app/login/page.tsx",
+        "docs/api/endpoints.md",
+        "docs/security/security.md",
+        "PROGRESS_STATE.json",
+        "todo/ACTIVE-PLAN.md"
+      ]
     }
   ],
   "blockers": [
@@ -898,7 +950,7 @@
   "nextActions": [
     "Configure real AI provider credentials (AI_GATEWAY_URL/AI_GATEWAY_API_KEY) \u2014 external secret required; escalation path to support desk is now implemented.",
     "KPI endpoint shipped (checkpoint 30); remaining: scheduled KPI snapshots, warehouse/export pipeline.",
-    "TOTP MFA shipped (checkpoint 31); remaining security hardening: OAuth/OIDC/SSO, DAST, suspicious-login detection.",
+    "Security hardening remaining: OAuth/OIDC/SSO and DAST; MFA and suspicious-login detection shipped (checkpoints 31-32).",
     "PostgreSQL/Docker/Playwright gates remain BLOCKED locally (CI-only)."
   ],
   "filesOfRecord": {

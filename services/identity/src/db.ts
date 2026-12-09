@@ -87,7 +87,8 @@ export type AuditEventType =
   | 'logout'
   | 'lockout'
   | 'mfa_enrolled'
-  | 'mfa_disabled';
+  | 'mfa_disabled'
+  | 'suspicious_login';
 
 export async function recordAuditEvent(data: {
   userId?: string | null;
@@ -109,6 +110,25 @@ export async function recordAuditEvent(data: {
     metadata: data.metadata ?? null,
     createdAt: new Date(),
   });
+}
+
+/** IP/UA contexts of a user's successful logins inside the lookback window. */
+export async function listRecentLoginContexts(userId: string, windowMs: number) {
+  const db = getDb();
+  const since = new Date(Date.now() - windowMs);
+  return db
+    .select({
+      ipHash: identityAuditEvents.ipHash,
+      userAgent: identityAuditEvents.userAgent,
+    })
+    .from(identityAuditEvents)
+    .where(
+      and(
+        eq(identityAuditEvents.userId, userId),
+        eq(identityAuditEvents.eventType, 'login_success'),
+        gte(identityAuditEvents.createdAt, since),
+      ),
+    );
 }
 
 export async function listRecentFailedLogins(subject: {

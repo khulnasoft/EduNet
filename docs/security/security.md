@@ -21,8 +21,9 @@ Status: authenticated core and CSP are hardened; httpOnly token storage and shar
 | Sessions          | Device sessions can be listed and revoked                                                                                            |
 | Audit             | Identity events persisted in `identity_audit_events`                                                                                 |
 | MFA (TOTP)        | Optional per-user TOTP via `/api/auth/mfa/*`; secrets AES-256-GCM encrypted; single-use recovery codes; login returns `mfa_required`/`mfa_invalid` without issuing tokens |
+| Suspicious login  | Successful logins are compared against 90 days of IP/UA context; unseen IP or device, or success after ≥3 failures in 15 min, writes a `suspicious_login` audit event and returns `securityFlags` to the client |
 
-Outstanding: OAuth/OIDC/SSO, suspicious-login detection, native
+Outstanding: OAuth/OIDC/SSO, native
 bcrypt/argon2id, and a real email/SMS delivery provider.
 
 ## 2. Authorization
@@ -112,7 +113,7 @@ still required evidence.
 | Cross-tenant read via missing predicate  | Critical | RBAC, integration tests, review                 | Medium until every handler is covered |
 | Forged token due to weak secret          | Critical | Required env secret, placeholder rejection      | Low                                   |
 | Refresh-token replay                     | High     | Token-kind claim, session revocation            | Low                                   |
-| Account takeover via credential stuffing | High     | Lockout, audit, gateway rate limit, optional TOTP MFA | Medium-Low (MFA opt-in)         |
+| Account takeover via credential stuffing | High     | Lockout, audit, gateway rate limit, optional TOTP MFA, suspicious-login flags | Medium-Low (MFA opt-in)         |
 | Uploaded malware / XSS via SVG           | High     | MIME allowlist, private signed access           | Medium (no AV scanner)                |
 | AI prompt injection                      | High     | System prompt, output screening, no tool access | Medium                                |
 | AI harmful advice to a minor             | Critical | Crisis short-circuit, consent, human escalation | Medium                                |
