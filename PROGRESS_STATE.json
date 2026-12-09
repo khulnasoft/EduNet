@@ -1,0 +1,844 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "schemaVersion": "1.0.0",
+  "project": "EduNet",
+  "purpose": "Canonical resumable execution state for autonomous agents. Update after every meaningful checkpoint.",
+  "lastUpdated": "2026-10-27T05:20:00Z",
+  "repository": {
+    "path": "/vercel/share/v0-project",
+    "remote": "https://github.com/iscexpo-dev/EduNet.git",
+    "branch": "main",
+    "headAtAuditStart": "8273870",
+    "reportedHistoricalCommit": "ef96741",
+    "reportedHistoricalCommitExists": true,
+    "reportedHistoricalCommitIsAncestor": true,
+    "note": "The prompt names /Users/khulnasoft/Projects/edunet-agent-launch and commit ef96741. The live checkout is /vercel/share/v0-project at 8273870, which descends from ef96741. All verification is against the live checkout.",
+    "verifiedCommit": "ce3d24e",
+    "observedHead": "dc3616c",
+    "currentWorkCommitted": false,
+    "pushStatus": "NOT PUSHED — repository history is PR-based (merge commits); direct push to main not performed"
+  },
+  "environment": {
+    "os": "linux",
+    "node": "v24.16.0",
+    "pnpm": "8.15.0",
+    "postgresAvailable": false,
+    "dockerAvailable": false,
+    "psqlAvailable": false,
+    "playwrightBrowsersInstalled": false,
+    "notes": [
+      "No PostgreSQL server or psql client: migrations, DB integration tests and real restore drills are BLOCKED locally.",
+      "No Docker/Podman: container builds are BLOCKED locally but configured in CI.",
+      "Long typecheck runs previously OOM-killed (exit 137) because stale `turbo run dev` watchers were still resident; watchers were terminated and runs must use limited concurrency."
+    ]
+  },
+  "workspace": {
+    "type": "pnpm workspace + turbo monorepo",
+    "apps": 1,
+    "services": 19,
+    "packages": 12,
+    "testFiles": 41,
+    "webPages": 34,
+    "database": "PostgreSQL via Drizzle ORM",
+    "migrations": [
+      "0000_happy_switch.sql",
+      "0001_silly_excalibur.sql",
+      "0002_assignment_grading.sql",
+      "0003_futuristic_sway.sql",
+      "0004_sad_madelyne_pryor.sql"
+    ]
+  },
+  "validation": {
+    "typecheck": {
+      "status": "PASS",
+      "command": "pnpm turbo run typecheck --concurrency=2",
+      "evidence": "36/36 tasks, 0 errors (2026-10-27 search UI page)"
+    },
+    "lint": {
+      "status": "PASS",
+      "command": "pnpm turbo run lint --concurrency=2",
+      "evidence": "32/32 tasks, 0 errors; config, search and web lint 0 errors with pre-existing warnings only (2026-10-27)"
+    },
+    "unitTests": {
+      "status": "PASS",
+      "command": "pnpm turbo run test --concurrency=2",
+      "evidence": "51/51 tasks; config 18 tests, search 28 tests (incl. 4 trigram + 5 parseBoolean tests), platform 39, analytics 19 and content 46 tests; all suites pass (2026-10-27)"
+    },
+    "build": {
+      "status": "PASS",
+      "command": "pnpm --filter @edunet/web build && pnpm --filter @edunet/content build",
+      "evidence": "Next.js 16.4.3 Turbopack production build includes /library, /search and /attendance; config, search, content/analytics/platform tsc builds pass (2026-10-27)"
+    },
+    "audit": {
+      "status": "PASS",
+      "command": "pnpm audit --audit-level=high",
+      "evidence": "0 high/critical after body-parser override; 1 moderate dev-only"
+    },
+    "migrationStaticCheck": {
+      "status": "PASS",
+      "command": "pnpm db:check",
+      "evidence": "6 migrations consistent, latest 0005_trigram_search; live check skipped (no DATABASE_URL) (2026-10-27)"
+    },
+    "opsScripts": {
+      "status": "PASS",
+      "command": "pnpm ops:test",
+      "evidence": "backup/encryption/verify/restore gates/tamper/media PASS with stubs"
+    },
+    "formatCheck": {
+      "status": "PASS",
+      "command": "pnpm format:check",
+      "evidence": "all matched files formatted"
+    },
+    "databaseIntegration": {
+      "status": "BLOCKED",
+      "reason": "No PostgreSQL in environment; CI only"
+    },
+    "browserE2E": {
+      "status": "BLOCKED",
+      "reason": "No Playwright browser installed; CI only"
+    },
+    "containerBuild": {
+      "status": "BLOCKED",
+      "reason": "No Docker in environment; CI only"
+    },
+    "restoreDrill": {
+      "status": "BLOCKED",
+      "reason": "No PostgreSQL and no authorized disposable database"
+    }
+  },
+  "workstreams": {
+    "foundation": {
+      "status": "COMPLETE",
+      "evidence": "docs/product/PRODUCT-FOUNDATION.md"
+    },
+    "architecture": {
+      "status": "PARTIAL",
+      "gap": "Modular services and gateway exist; deployment topology/contract tests incomplete"
+    },
+    "technologyPlatform": {
+      "status": "PARTIAL",
+      "gap": "Runtime packaging fixed; containers configured but unbuilt locally"
+    },
+    "designSystem": {
+      "status": "PARTIAL",
+      "gap": "16 primitives, tokens, dark mode; dashboard is now role-aware; no icon system/RTL audit"
+    },
+    "identity": {
+      "status": "PASS",
+      "gap": "Core auth hardened; user profile updates whitelisted and user reads restricted to self/teaching/admin in-org; MFA/OAuth/SSO missing and documented as deferred"
+    },
+    "rbac": {
+      "status": "PASS",
+      "gap": "Canonical @edunet/rbac middleware; tenant isolation tests exist"
+    },
+    "student": {
+      "status": "PARTIAL",
+      "gap": "Attendance view at /attendance and notes/bookmarks library at /library; academic profiles, achievements, certificates and streaks remain backend-only"
+    },
+    "parent": {
+      "status": "PARTIAL",
+      "gap": "Parent dashboard at /parent and child-scoped attendance view at /attendance (children, courses, grades, records, summary); self-service child linking missing"
+    },
+    "teacher": {
+      "status": "PARTIAL",
+      "gap": "Core authoring/grading UI including lesson editing and objective authoring/linking, course analytics and attendance marking; workload UI missing"
+    },
+    "lms": {
+      "status": "PASS",
+      "gap": "Courses, enrolment, lessons, progress work end to end"
+    },
+    "assignments": {
+      "status": "PASS",
+      "gap": "Deadlines, rubrics, autosave, revisions, grading history"
+    },
+    "assessment": {
+      "status": "PARTIAL",
+      "gap": "Engine complete; bank-question listing added with validated pagination (2026-10-24); UI basic; item analytics missing"
+    },
+    "liveLearning": {
+      "status": "PARTIAL",
+      "gap": "Records/attendance; no video provider integration"
+    },
+    "tutoring": {
+      "status": "PARTIAL",
+      "gap": "Backend booking/availability; no UI or payments"
+    },
+    "extracurricular": {
+      "status": "PARTIAL",
+      "gap": "Events/bookings backend; no discovery UI"
+    },
+    "content": {
+      "status": "PARTIAL",
+      "gap": "Lessons/media/signed URLs/versions; learning objectives, lesson bookmarks and private notes APIs with org-scoped queries and validation (2026-10-27); teacher lesson editor supports objective CRUD and lesson linking; student library at /library lists bookmarks and notes with search and delete; no S3 provider"
+    },
+    "communication": {
+      "status": "PARTIAL",
+      "gap": "Messaging/moderation/forums backend; no chat UI or realtime"
+    },
+    "calendar": {
+      "status": "PARTIAL",
+      "gap": "Backend and ICS export; no calendar UI"
+    },
+    "search": {
+      "status": "PARTIAL",
+      "gap": "Tenant-scoped relevance ranking with English/Bengali normalization, bounded sort/pagination and search event capture (2026-10-25); `?facets=1` counts added; trigram fuzzy matching opt-in via `SEARCH_USE_TRIGRAM` + migration `0005_trigram_search.sql`; student `/search` UI page added; LIKE fallback until migration applied; live PostgreSQL verification blocked locally"
+    },
+    "notifications": {
+      "status": "PARTIAL",
+      "gap": "In-app only; no email/SMS/push delivery adapters"
+    },
+    "analytics": {
+      "status": "PARTIAL",
+      "gap": "Tenant/owner-scoped endpoints and teacher course dashboard (2026-10-27); no KPI pipeline, warehouse or export"
+    },
+    "ai": {
+      "status": "PARTIAL",
+      "gap": "Consent/safety/quota/audit backend; no UI; provider unconfigured"
+    },
+    "support": {
+      "status": "PARTIAL",
+      "gap": "Tickets/escalation backend; no support UI or staffing rota"
+    },
+    "offline": {
+      "status": "PARTIAL",
+      "gap": "Queue/service worker wired into assignment/assessment submit, progress, notes and bookmarks; `/offline/queue` retry/discard conflict triage; `useOfflineSync` background-syncs on online/visibility/30s interval; `flushQueue` auto-dedupe superseded pending edits (last-write-wins) for lesson_progress/assignment_autosave/note/bookmark; no server-versioned merge or Background Sync API"
+    },
+    "internationalization": {
+      "status": "PASS",
+      "gap": "Bengali/English catalogues and toggle; native review pending"
+    },
+    "admin": {
+      "status": "PARTIAL",
+      "gap": "Minimal admin console added with users/organizations/audit views; deeper admin operations pending"
+    },
+    "institutionManagement": {
+      "status": "PARTIAL",
+      "gap": "Academics backend; no admin UI"
+    },
+    "integrations": {
+      "status": "PARTIAL",
+      "gap": "Registration/config only; delivery signing/retry unproven"
+    },
+    "dataArchitecture": {
+      "status": "PARTIAL",
+      "gap": "Migrations exist; retention/archival jobs missing"
+    },
+    "security": {
+      "status": "PARTIAL",
+      "gap": "Gateway CORS/headers/rate limits and CSP exist; body-parser high advisory fixed; users/organizations mass-assignment, IDOR and cross-tenant listing fixed; access+refresh tokens moved to httpOnly cookies with in-memory access token (2026-10-24); gateway now supports an atomic Postgres shared rate-limit store and rejects multi-replica startup with the in-process store (2026-10-25); shared store not yet exercised against a live DB, DAST and MFA remain pending"
+    },
+    "privacy": {
+      "status": "PARTIAL",
+      "gap": "Consent and data-request API; export/erase execution missing"
+    },
+    "infrastructure": {
+      "status": "PARTIAL",
+      "gap": "Dockerfiles/compose present; IaC/CDN/managed DB not provisioned"
+    },
+    "devops": {
+      "status": "PARTIAL",
+      "gap": "CI gates configured; hosted green run and deploy/rollback job unverified"
+    },
+    "observability": {
+      "status": "PASS",
+      "gap": "Logs, request IDs, metrics, health/ready; no dashboards/alert routing"
+    },
+    "performance": {
+      "status": "PARTIAL",
+      "gap": "In-process baseline script; no deployed load test"
+    },
+    "qa": {
+      "status": "PARTIAL",
+      "gap": "Unit/integration/E2E configured; no contract/visual/a11y suites"
+    },
+    "accessibility": {
+      "status": "PARTIAL",
+      "gap": "Semantic primitives; skip link added in admin console; no WCAG 2.1 AA audit"
+    },
+    "backupDr": {
+      "status": "PARTIAL",
+      "gap": "Scripts, encryption, checksums, runbook; no real timed restore"
+    },
+    "documentation": {
+      "status": "PARTIAL",
+      "gap": "Most docs current; historical TODO files remain stale"
+    },
+    "pilot": {
+      "status": "PARTIAL",
+      "gap": "docs/pilot/PILOT-PLAN.md exists; execution NOT STARTED"
+    },
+    "rollout": {
+      "status": "MISSING",
+      "gap": "No cohort rollout plan/execution"
+    },
+    "operations": {
+      "status": "PARTIAL",
+      "gap": "Runbooks exist; no 24x7 staffing, SLA tooling or real incidents"
+    },
+    "businessCost": {
+      "status": "PARTIAL",
+      "gap": "AI metering only; no full cost model"
+    },
+    "kpi": {
+      "status": "PARTIAL",
+      "gap": "Definitions exist; collection/reporting pipeline not wired"
+    },
+    "releaseGovernance": {
+      "status": "PARTIAL",
+      "gap": "Gates documented; no approval record/changelog process"
+    }
+  },
+  "activeCheckpoint": {
+    "id": "checkpoint-28-search-ui-page",
+    "description": "Added a student/teacher/parent /search UI page calling GET /api/search with type filter, facets toggle, grouped results (courses/people/assignments), facet counts, search/facet delete actions, and loading/error/empty states. Linked Search from the student, teacher, parent and admin dashboard cards.",
+    "startedAt": "2026-10-27T05:00:00Z",
+    "completedAt": "2026-10-27T05:10:00Z",
+    "status": "COMPLETE"
+  },
+  "checkpoints": [
+    {
+      "id": "resume-state-bootstrap",
+      "at": "2026-10-24T00:00:00Z",
+      "summary": "Inspected live repository, reconciled HEAD 8273870 with the prompt's reported ef96741 baseline, terminated stale dev watchers causing OOM, and created canonical state/plan artifacts.",
+      "artifacts": [
+        "PROGRESS_STATE.json",
+        "docs/FINAL_REPORT_TEMPLATE.md",
+        "todo/ACTIVE-PLAN.md"
+      ]
+    },
+    {
+      "id": "checkpoint-1-baseline-reverification",
+      "at": "2026-10-24T10:20:00Z",
+      "summary": "Re-executed all locally runnable gates. Typecheck 35/35, lint 32/32 (0 errors, 259 warnings), tests 47/47 tasks / 361 tests, forced build 29/29, audit PASS after fix, db:check PASS, ops:test PASS, format PASS. DB integration/E2E/containers/restore remain blocked.",
+      "evidence": [
+        "/tmp/validation.log",
+        "/tmp/forcebuild.log",
+        "/tmp/forcetest.log",
+        "/tmp/audit2.log"
+      ],
+      "artifacts": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "services/assessments/src/db.ts",
+        "services/assessments/src/expansion-handlers.ts",
+        "services/assessments/src/pagination.ts",
+        "services/assessments/src/pagination.test.ts",
+        "services/assessments/src/routes.ts",
+        "docs/api/endpoints.md"
+      ]
+    },
+    {
+      "id": "checkpoint-2-docs-truth-pass",
+      "at": "2026-10-24T10:22:00Z",
+      "summary": "Updated implementation state, gap matrix, final status and deployment readiness with executed evidence; recorded the body-parser fix and question-bank pagination work.",
+      "artifacts": [
+        "docs/EDUNET-IMPLEMENTATION-STATE.md",
+        "docs/EDUNET-ROADMAP-GAP-MATRIX.md",
+        "docs/EDUNET-FINAL-STATUS.md",
+        "docs/deployment/DEPLOYMENT-READINESS.md"
+      ]
+    },
+    {
+      "id": "checkpoint-3-commit",
+      "at": "2026-10-24T10:30:00Z",
+      "summary": "Committed 18 files as 84f0d58. Push not performed because the repository uses pull-request merges into main.",
+      "artifacts": [
+        "84f0d58"
+      ]
+    },
+    {
+      "id": "checkpoint-4-parent-and-api-origin",
+      "at": "2026-10-24T10:45:00Z",
+      "summary": "Added parent dashboard and hardened the parent service; replaced hardcoded localhost API origins in 16 web pages with NEXT_PUBLIC_API_URL; made dashboard links functional and role-aware. Web typecheck/lint/build pass; parents build/test(8)/lint pass.",
+      "artifacts": [
+        "apps/web/src/app/parent/page.tsx",
+        "apps/web/src/lib/api-url.ts",
+        "apps/web/src/app/dashboard/page.tsx",
+        "services/parents/src/db.ts",
+        "services/parents/src/handlers.ts",
+        "services/parents/src/policy.ts",
+        "services/parents/src/policy.test.ts",
+        "docs/api/endpoints.md"
+      ]
+    },
+    {
+      "id": "checkpoint-5-commit",
+      "at": "2026-10-24T10:55:00Z",
+      "summary": "Committed parent dashboard, parents-service hardening and web API-origin fix as bc9f844.",
+      "artifacts": [
+        "bc9f844"
+      ]
+    },
+    {
+      "id": "checkpoint-6-security-hardening",
+      "at": "2026-10-24T11:00:00Z",
+      "summary": "Hardened services/users and services/organizations: whitelisted profile/organization updates (rejecting role, organizationId, email, code, type), self/teaching/admin read checks, organization-scoped list/get/update, clamped pagination, resolveConnectionString, closeDb. Added 12 policy tests. Full gates pass: 107 tasks, 380 tests, 32 files.",
+      "evidence": [
+        "/tmp/gates4.log",
+        "/tmp/test5.log"
+      ],
+      "artifacts": [
+        "services/users/src/policy.ts",
+        "services/users/src/policy.test.ts",
+        "services/users/src/handlers.ts",
+        "services/users/vitest.config.ts",
+        "services/users/package.json",
+        "services/organizations/src/policy.ts",
+        "services/organizations/src/policy.test.ts",
+        "services/organizations/src/handlers.ts",
+        "services/organizations/src/db.ts",
+        "services/organizations/vitest.config.ts",
+        "services/organizations/package.json"
+      ]
+    },
+    {
+      "id": "checkpoint-7-commit",
+      "at": "2026-10-24T11:10:00Z",
+      "summary": "Committed users/organizations security hardening and documentation updates as 72e5caa. Push not performed because the repository uses pull-request merges into main.",
+      "artifacts": [
+        "72e5caa"
+      ]
+    },
+    {
+      "id": "checkpoint-8-token-storage",
+      "at": "2026-10-24T11:30:00Z",
+      "summary": "Moved token storage to httpOnly access/refresh cookies; web client keeps access token in memory and refreshes via httpOnly refresh cookie; added logout endpoint; shared RBAC/identity middleware accept access cookie; gateway CORS credentials enabled. Full gates pass: 107 tasks, 380 tests, 32 files.",
+      "evidence": [
+        "/tmp/gates7.log"
+      ],
+      "artifacts": [
+        "services/identity/src/cookies.ts",
+        "services/identity/src/cookies.test.ts",
+        "services/identity/src/handlers.ts",
+        "services/identity/src/routes.ts",
+        "services/identity/src/middleware.ts",
+        "services/identity/src/middleware.test.ts",
+        "packages/rbac/src/index.ts",
+        "packages/rbac/src/authenticate.test.ts",
+        "services/gateway/src/security.ts",
+        "services/gateway/src/security.test.ts",
+        "packages/auth/src/context.tsx",
+        "apps/web/src/app/login/page.tsx",
+        "apps/web/src/app/register/page.tsx"
+      ]
+    },
+    {
+      "id": "checkpoint-9-commit",
+      "at": "2026-10-24T11:40:00Z",
+      "summary": "Committed token-storage hardening and documentation updates as e5ed1ee. Push not performed because the repository uses pull-request merges into main.",
+      "artifacts": [
+        "e5ed1ee"
+      ]
+    },
+    {
+      "id": "checkpoint-10-offline-sync",
+      "at": "2026-10-24T11:55:00Z",
+      "summary": "Added useOfflineSync queue flush and wired offline assignment submit/lesson completion; full gates pass (107 tasks, 380 tests, 32 files).",
+      "evidence": [
+        "/tmp/gates10.log"
+      ],
+      "artifacts": [
+        "apps/web/src/hooks/useOfflineSync.ts",
+        "apps/web/src/components/OfflineBanner.tsx",
+        "apps/web/src/app/my-courses/[id]/assignments/[assignmentId]/page.tsx",
+        "apps/web/src/app/my-courses/[id]/learn/page.tsx"
+      ]
+    },
+    {
+      "id": "checkpoint-11-admin-console",
+      "at": "2026-10-24T17:35:00Z",
+      "summary": "Added minimal admin console page with users/organizations/audit views; full gates pass (107 tasks, 380 tests, 32 files).",
+      "evidence": [
+        "/tmp/gates15.log"
+      ],
+      "artifacts": [
+        "apps/web/src/app/admin/page.tsx"
+      ]
+    },
+    {
+      "id": "checkpoint-12-admin-accessibility",
+      "at": "2026-10-24T17:40:00Z",
+      "summary": "Added admin console skip-link accessibility baseline; web typecheck/build pass; docs/state updated.",
+      "evidence": [
+        "/tmp/web-tc-admin2.log",
+        "/tmp/web-build-admin2.log"
+      ],
+      "artifacts": [
+        "apps/web/src/app/admin/page.tsx"
+      ]
+    },
+    {
+      "id": "checkpoint-13-rate-limit-topology",
+      "at": "2026-10-25T07:10:00Z",
+      "summary": "Implemented gateway rate-limit topology: the in-process store is explicitly single-replica and startup validation rejects GATEWAY_REPLICA_COUNT>1 with memory; added an atomic Postgres shared store, migration 0004 for rate_limit_windows, and closed audit_logs.hash/previous_hash schema drift. Full gates pass: typecheck 35/35, lint 32/32 (0 errors), tests 49/49 tasks / 389 tests / 32 files, build 29/29, audit PASS (1 moderate dev-only), db:check 5 migrations, ops:test and format PASS.",
+      "evidence": [
+        "/tmp/typecheck-ratelimit.log",
+        "/tmp/lint-ratelimit.log",
+        "/tmp/test-ratelimit.log",
+        "/tmp/build-ratelimit.log",
+        "/tmp/dbcheck.log",
+        "/tmp/audit-ratelimit.log",
+        "/tmp/ops-ratelimit.log",
+        "/tmp/format-ratelimit.log"
+      ],
+      "artifacts": [
+        "packages/database/src/client.ts",
+        "packages/database/src/rate-limit.ts",
+        "packages/database/src/platform-schema.ts",
+        "packages/database/drizzle/0004_sad_madelyne_pryor.sql",
+        "packages/database/integration/database.integration.test.ts",
+        "packages/config/src/env.ts",
+        "packages/config/src/env.test.ts",
+        "services/gateway/src/ratelimit.ts",
+        "services/gateway/src/ratelimit-factory.ts",
+        "services/gateway/src/ratelimit.test.ts",
+        "services/gateway/src/routes.ts",
+        "services/gateway/package.json",
+        ".env.example",
+        "deploy/compose/docker-compose.local.yml",
+        "deploy/compose/docker-compose.staging.yml"
+      ]
+    },
+    {
+      "id": "checkpoint-14-commit",
+      "at": "2026-10-25T07:15:00Z",
+      "summary": "Committed the rate-limit topology work as ce3d24e. Push not performed because the repository uses pull-request merges into main.",
+      "artifacts": [
+        "ce3d24e"
+      ]
+    },
+    {
+      "id": "checkpoint-15-search-normalization",
+      "at": "2026-10-25T10:36:00Z",
+      "summary": "Restored the missing services/search/src/normalize.ts that db.ts and handlers.ts already imported, fixing the broken search build. Added bounded whitespace/AND tokenization, Bengali digit/zero-width/nukta normalization, LIKE escaping, type/sort/locale/pagination parsing and 21 unit tests. Documented search query parameters and updated the TODO/plan. Full gates pass: typecheck 36/36, lint 32/32 (0 errors), tests 50/50 tasks / 410 tests / 33 files, forced build 29/29, db:check 5 migrations consistent.",
+      "evidence": [
+        "/tmp/typecheck-search.log",
+        "/tmp/lint-search.log",
+        "/tmp/test-search-final.log",
+        "/tmp/build-search-force.log"
+      ],
+      "artifacts": [
+        "services/search/src/normalize.ts",
+        "services/search/src/normalize.test.ts",
+        "docs/api/endpoints.md",
+        "todo/10-search-analytics-ai.md",
+        "todo/ACTIVE-PLAN.md"
+      ]
+    },
+    {
+      "id": "checkpoint-16-nextjs-16-upgrade",
+      "at": "2026-10-26T22:54:49Z",
+      "summary": "Upgraded Next.js 15.5.28 to 16.4.3 with React/React DOM 19.3.1 and React 19 types. Removed the Next.js 16-removed `next lint` command in favor of ESLint 9 flat config, migrated middleware.ts to the proxy convention, and configured the Turbopack workspace root. Kept legacy package linting on ESLint 8 via a root devDependency so existing .eslintrc files remain valid. Verified typecheck 36/36, lint 32/32 (0 errors), tests 50/50 tasks, and both default and standalone Turbopack production builds.",
+      "evidence": [
+        "/tmp/typecheck.log",
+        "/tmp/lint2.log",
+        "/tmp/test.log",
+        "/tmp/build-standalone.log"
+      ],
+      "artifacts": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "apps/web/package.json",
+        "apps/web/next.config.js",
+        "apps/web/eslint.config.mjs",
+        "apps/web/src/proxy.ts",
+        "packages/ui/package.json",
+        "packages/auth/package.json"
+      ]
+    },
+    {
+      "id": "checkpoint-17-content-personal-state",
+      "at": "2026-10-27T00:30:00Z",
+      "summary": "Implemented the content gaps around personal learning state using the existing learning_objectives/lesson_objectives/lesson_bookmarks/lesson_notes tables (no new migration needed). Added org-scoped DB queries, a pure policy module with 17 unit tests, handlers and routes for course/lesson objectives (teacher-owner or admin mutations) and student-only bookmarks and notes (caller-pinned, trimmed 20k limit). Fixed offline queue writes so enqueued work is actually persisted, and added bookmark/note controls with offline enqueue to the lesson learn page. Verified content build + lint (0 errors), web typecheck + lint (0 errors) + Next.js production build, workspace typecheck 36/36 and tests 50/50.",
+      "evidence": [
+        "/tmp/tc2.log",
+        "/tmp/test2.log",
+        "/tmp/webbuild.log"
+      ],
+      "artifacts": [
+        "services/content/src/db.ts",
+        "services/content/src/policy.ts",
+        "services/content/src/policy.test.ts",
+        "services/content/src/handlers.ts",
+        "services/content/src/routes.ts",
+        "apps/web/src/lib/offline-queue.ts",
+        "apps/web/src/app/my-courses/[id]/learn/page.tsx",
+        "apps/web/src/app/my-courses/[id]/assignments/[assignmentId]/page.tsx",
+        "docs/api/endpoints.md"
+      ]
+    },
+    {
+      "id": "checkpoint-18-public-shell-accessibility",
+      "at": "2026-10-27T03:47:24Z",
+      "summary": "Merged commit 4e2b6bd: added a keyboard-visible skip link, small-screen public navigation without horizontal overflow, visible focus rings and an accessible home label in PublicShell.",
+      "artifacts": [
+        "apps/web/src/components/PublicShell.tsx",
+        "docs/web/WEB-GAP-MATRIX.md",
+        "docs/web/WEB-IMPLEMENTATION-PLAN.md",
+        "todo/ACTIVE-PLAN.md"
+      ]
+    },
+    {
+      "id": "checkpoint-19-offline-assessment-submit",
+      "at": "2026-10-27T03:50:46Z",
+      "summary": "Merged commit 4c0c44b / dc3616c: quiz submission now enqueues through the shared offline queue when the API is unreachable, reports an offline-saved message and flushes on reconnect.",
+      "artifacts": [
+        "apps/web/src/app/my-courses/[id]/assessments/[quizId]/page.tsx"
+      ]
+    },
+    {
+      "id": "checkpoint-20-teacher-lesson-objectives",
+      "at": "2026-10-27T04:05:00Z",
+      "summary": "Implemented the teacher lesson editor at /teacher/courses/[id]/lessons/[lessonId], fixing the broken Edit link from the lessons list. The page loads lesson, course objectives and linked objectives in parallel; edits title/description/type/order/duration/JSON content/published state; and supports course-objective create/edit/delete plus lesson link/unlink with loading, unauthorized, empty, error, retry, validation and success states. Hardened PUT /lessons/:id with a pure parseLessonUpdate policy that whitelists allowed fields, ignores courseId/moduleId/deletedAt, bounds text, validates lesson types and requires object JSON content, with 5 new policy tests. Reconciled PROGRESS_STATE with merged checkpoints 18-19 and refreshed stale content/offline docs.",
+      "evidence": [
+        "/tmp/content-build-lesson-editor.log",
+        "/tmp/content-test-lesson-editor.log",
+        "/tmp/content-lint-lesson-editor.log",
+        "/tmp/web-tc-lesson-editor.log",
+        "/tmp/web-lint-lesson-editor.log",
+        "/tmp/web-build-lesson-editor.log",
+        "/tmp/tc-lesson-editor.log",
+        "/tmp/test-lesson-editor.log"
+      ],
+      "artifacts": [
+        "apps/web/src/app/teacher/courses/[id]/lessons/[lessonId]/page.tsx",
+        "services/content/src/policy.ts",
+        "services/content/src/policy.test.ts",
+        "services/content/src/handlers.ts",
+        "docs/api/endpoints.md",
+        "docs/EDUNET-FINAL-STATUS.md",
+        "docs/EDUNET-IMPLEMENTATION-STATE.md",
+        "docs/EDUNET-ROADMAP-GAP-MATRIX.md",
+        "todo/100-production-gates.md",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-21-analytics-tenancy-dashboard",
+      "at": "2026-10-27T04:07:00Z",
+      "summary": "Closed a cross-tenant IDOR in @edunet/analytics: all four course-analytics routes now require organization context, look up the course inside that organization, and allow only the owning teacher or a same-organization administrator (404 for missing/out-of-org, 403 for non-owners). Every query is org-scoped and excludes soft-deleted courses, enrollments, assignments and submissions, and the service uses the lazy getDb() client. Added a pure policy module (UUID, ownership, bounded days, score percent) with 11 tests plus 8 handler tests for tenant/ownership/validation paths. Added /teacher/courses/:id/analytics with summary, grading progress, engagement, assignment and student performance views and linked it from the course page. The summary now returns averagePercent. Workspace typecheck 36/36, tests 51/51, lint 32/32; analytics/web lint have no errors.",
+      "evidence": [
+        "/tmp/test-analytics-hardening.log",
+        "/tmp/tc-analytics-hardening.log",
+        "/tmp/lint-analytics-hardening.log"
+      ],
+      "artifacts": [
+        "services/analytics/src/policy.ts",
+        "services/analytics/src/policy.test.ts",
+        "services/analytics/src/handlers.test.ts",
+        "services/analytics/src/db.ts",
+        "services/analytics/src/handlers.ts",
+        "services/analytics/vitest.config.ts",
+        "services/analytics/package.json",
+        "apps/web/src/app/teacher/courses/[id]/analytics/page.tsx",
+        "apps/web/src/app/teacher/courses/[id]/page.tsx",
+        "docs/api/endpoints.md",
+        "docs/EDUNET-FINAL-STATUS.md",
+        "docs/EDUNET-IMPLEMENTATION-STATE.md",
+        "docs/EDUNET-ROADMAP-GAP-MATRIX.md",
+        "todo/100-production-gates.md",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-22-attendance-authorization-teacher-ui",
+      "at": "2026-10-27T04:13:00Z",
+      "summary": "Fixed attendance authorization and privacy. Marking now checks attendance:write (teachers previously failed an academics:write check), list/summary require attendance:read, and every query is role-scoped: admins see the organization, teachers only homeroom/taught classes, students themselves, parents linked children with canViewAttendance, and other roles are denied. Marking now requires an active class in the organization, actively enrolled students, rejects duplicate students and validates section ownership. Class rosters are staff-only and teacher-scoped; /academics/classes?mine=true filters teacher classes. Added 13 handler tests plus policy assertions (platform 39/39) and a /teacher/attendance page with class/date selection, roster status entry, counts and save states, linked from the teacher dashboard.",
+      "evidence": [
+        "/tmp/test-attendance-hardening.log",
+        "/tmp/tc-attendance-hardening.log",
+        "/tmp/lint-attendance-hardening.log",
+        "/tmp/web-build-attendance.log"
+      ],
+      "artifacts": [
+        "services/platform/src/logic.ts",
+        "services/platform/src/logic.test.ts",
+        "services/platform/src/db.ts",
+        "services/platform/src/handlers.ts",
+        "services/platform/src/attendance-handlers.test.ts",
+        "apps/web/src/app/teacher/attendance/page.tsx",
+        "apps/web/src/app/teacher/page.tsx",
+        "apps/web/src/lib/api-error.ts",
+        "docs/api/endpoints.md",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-23-student-parent-attendance-views",
+      "at": "2026-10-27T04:16:00Z",
+      "summary": "Added the student/parent attendance surface at /attendance. Students see their own records; parents select a linked child. The page offers 30/90/365-day ranges, attendance-rate and status counts, a records table with class names and notes, and loading/error/retry/empty/unauthorized states. Added a shared readApiError helper and linked attendance from the student dashboard, parent dashboard and parent portal.",
+      "evidence": [
+        "/tmp/web-build-student-attendance.log"
+      ],
+      "artifacts": [
+        "apps/web/src/app/attendance/page.tsx",
+        "apps/web/src/app/dashboard/page.tsx",
+        "apps/web/src/app/parent/page.tsx",
+        "apps/web/src/lib/api-error.ts",
+        "apps/web/src/app/teacher/courses/[id]/analytics/page.tsx",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-24-offline-queue-conflict-triage",
+      "at": "2026-10-27T04:19:29Z",
+      "summary": "Added /offline/queue for conflict triage and queue management: summary counts, per-action state/attempts/next-retry, payload review, retry all/retry one (clearing backoff) and discard with confirmation. The offline package records lastError/lastStatus, clears them on retry, and tests failure metadata plus 409 capture; useOfflineSync now surfaces server error messages/status and broadcasts queue changes for live banner/page updates. Linked the queue from the offline banner and offline page, and updated dashboard/parent links.",
+      "evidence": [
+        "/tmp/test-offline-conflict.log",
+        "/tmp/web-build-offline-queue.log",
+        "/tmp/test-offline-queue-full.log",
+        "/tmp/typecheck-offline-queue-full.log",
+        "/tmp/lint-offline-queue-full.log"
+      ],
+      "artifacts": [
+        "packages/offline/src/index.ts",
+        "packages/offline/src/index.test.ts",
+        "apps/web/src/hooks/useOfflineSync.ts",
+        "apps/web/src/lib/offline-queue.ts",
+        "apps/web/src/app/offline/queue/page.tsx",
+        "apps/web/src/components/OfflineBanner.tsx",
+        "apps/web/src/app/offline/page.tsx",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-25-library-bookmarks-notes",
+      "at": "2026-10-27T04:34:00Z",
+      "summary": "Added /library for students: lists bookmarks and private notes across enrolled courses, with search, course links, delete actions, confirmation for notes, and loading/error/empty/success states. Linked from the student dashboard and My Courses header.",
+      "evidence": [
+        "/tmp/test-library-full.log",
+        "/tmp/tc-library-full.log",
+        "/tmp/lint-library-full.log",
+        "/tmp/web-build-library.log"
+      ],
+      "artifacts": [
+        "apps/web/src/app/library/page.tsx",
+        "apps/web/src/app/dashboard/page.tsx",
+        "apps/web/src/app/my-courses/page.tsx",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-26-offline-background-sync-auto-conflict-resolution",
+      "at": "2026-10-27T04:46:00Z",
+      "summary": "Extended offline support: useOfflineSync now background-syncs on reconnect, page visibility and a 30-second interval; flushQueue automatically drops pending edits superseded by a newer same-entity edit (last-write-wins) via dedupeQueue. Added LAST_WRITE_WINS_TYPES and 4 dedupe tests (offline suite 25/25). Full gates pass.",
+      "evidence": [
+        "/tmp/test-background-sync.log",
+        "/tmp/tc-background-sync.log",
+        "/tmp/lint-background-sync.log",
+        "/tmp/web-build-library.log"
+      ],
+      "artifacts": [
+        "packages/offline/src/index.ts",
+        "packages/offline/src/index.test.ts",
+        "apps/web/src/hooks/useOfflineSync.ts",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-27-search-facets-trigram",
+      "at": "2026-10-27T04:55:00Z",
+      "summary": "Extended /api/search with facets (`?facets=1` returns per-type counts; single types respond `{ items, facets }`, `all` gains a `facets` field) and an opt-in trigram fuzzy-matching path gated behind `SEARCH_USE_TRIGRAM=true` and migration `0005_trigram_search.sql` (pg_trgm extension + GIN trigram indexes), with LIKE fallback. Added config validation + test, `parseBoolean` + `trigramEnabled` + tests (search suite 28/28).",
+      "evidence": [
+        "/tmp/test-search-facets.log",
+        "/tmp/tc-search-facets.log",
+        "/tmp/lint-search-facets.log",
+        "/tmp/build-search-facets.log"
+      ],
+      "artifacts": [
+        "packages/config/src/env.ts",
+        "packages/config/src/env.test.ts",
+        "packages/database/drizzle/0005_trigram_search.sql",
+        "services/search/src/db.ts",
+        "services/search/src/handlers.ts",
+        "services/search/src/normalize.ts",
+        "services/search/src/normalize.test.ts",
+        "services/search/src/trigram.test.ts",
+        "docs/api/endpoints.md",
+        "docs/EDUNET-FINAL-STATUS.md",
+        "docs/EDUNET-IMPLEMENTATION-STATE.md",
+        "docs/EDUNET-ROADMAP-GAP-MATRIX.md",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-28-search-ui-page",
+      "at": "2026-10-27T05:10:00Z",
+      "summary": "Added /search UI page: calls GET /api/search with q/type/facets, renders grouped results for \"all\" and flat lists for single types, shows facet counts (courses by subject, people by role), loading/error/empty states, and links to courses. Linked Search from all role dashboards.",
+      "evidence": [
+        "/tmp/test-search-ui.log",
+        "/tmp/tc-search-ui.log",
+        "/tmp/lint-search-ui.log",
+        "/tmp/web-build-library.log"
+      ],
+      "artifacts": [
+        "apps/web/src/app/search/page.tsx",
+        "apps/web/src/app/dashboard/page.tsx",
+        "docs/api/endpoints.md",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "id": "no-postgres",
+      "severity": "high",
+      "detail": "No PostgreSQL server/psql in this sandbox. Migration application, DB integration and real restore cannot be executed locally.",
+      "workaround": "CI provisions postgres:16; run there or supply a disposable DATABASE_URL."
+    },
+    {
+      "id": "no-docker",
+      "severity": "medium",
+      "detail": "No container runtime locally; Dockerfiles and compose are static-verified only.",
+      "workaround": "CI container job builds images."
+    },
+    {
+      "id": "no-playwright",
+      "severity": "medium",
+      "detail": "Playwright browsers are not installed; browser E2E is CI-only.",
+      "workaround": "Run `pnpm --filter @edunet/web exec playwright install chromium` in CI."
+    },
+    {
+      "id": "external-deploy-credentials",
+      "severity": "high",
+      "detail": "No cloud account, domain, TLS or staging credentials are available. No deployment or pilot enrollment may be claimed.",
+      "workaround": "Complete docs/deployment/GO-LIVE-CHECKLIST.md once authorized infrastructure exists."
+    }
+  ],
+  "nextActions": [
+    "Configure the AI provider and staff the human escalation path.",
+    "Wire the KPI collection pipeline from persisted data.",
+    "Close remaining security hardening: DAST and MFA/SSO."
+  ],
+  "filesOfRecord": {
+    "state": "PROGRESS_STATE.json",
+    "todo": "todo/ACTIVE-PLAN.md",
+    "finalReportTemplate": "docs/FINAL_REPORT_TEMPLATE.md",
+    "implementationState": "docs/EDUNET-IMPLEMENTATION-STATE.md",
+    "gapMatrix": "docs/EDUNET-ROADMAP-GAP-MATRIX.md",
+    "finalStatus": "docs/EDUNET-FINAL-STATUS.md",
+    "deploymentReadiness": "docs/deployment/DEPLOYMENT-READINESS.md",
+    "releaseRunbook": "docs/deployment/RELEASE-RUNBOOK.md",
+    "pilotPlan": "docs/pilot/PILOT-PLAN.md"
+  },
+  "updateProtocol": {
+    "when": "After each meaningful checkpoint (validation run, fix merged, phase completed, blocker changed).",
+    "steps": [
+      "Update lastUpdated and activeCheckpoint.",
+      "Append a checkpoint entry with evidence paths.",
+      "Update validation statuses with exact command results.",
+      "Update the affected workstream status and gap.",
+      "Tick the matching item in todo/ACTIVE-PLAN.md.",
+      "Never mark PASS without executed evidence."
+    ]
+  }
+}

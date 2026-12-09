@@ -22,6 +22,27 @@
       "when": 1791302400000,
       "tag": "0002_assignment_grading",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1792759502122,
+      "tag": "0003_futuristic_sway",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1792911498389,
+      "tag": "0004_sad_madelyne_pryor",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792920000000,
+      "tag": "0005_trigram_search",
+      "breakpoints": true
     }
   ]
 }

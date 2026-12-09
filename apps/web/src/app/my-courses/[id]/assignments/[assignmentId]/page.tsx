@@ -1,5 +1,8 @@
 'use client';
 
+import { apiUrl } from '@/lib/api-url';
+import { enqueueOfflineAction } from '@/lib/offline-queue';
+
 import { useEffect, useState } from 'react';
 import { useAuth } from '@edunet/auth';
 import { Button, Card, CardHeader, CardContent } from '@edunet/ui';
@@ -39,16 +42,15 @@ export default function AssignmentSubmissionPage() {
 
     const fetchData = async () => {
       try {
-        const assignmentRes = await fetch(
-          `http://localhost:3001/api/assignments/${assignmentId}`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
+        const assignmentRes = await fetch(apiUrl(`/api/assignments/${assignmentId}`), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         if (assignmentRes.ok) {
           setAssignment(await assignmentRes.json());
         }
 
         const submissionRes = await fetch(
-          `http://localhost:3001/api/submissions?assignmentId=${assignmentId}&studentId=${user.id}`,
+          apiUrl(`/api/submissions?assignmentId=${assignmentId}&studentId=${user.id}`),
           { headers: { Authorization: `Bearer ${token}` } }
         );
         if (submissionRes.ok) {
@@ -75,8 +77,28 @@ export default function AssignmentSubmissionPage() {
     setSubmitting(true);
     setError('');
 
+    if (!navigator.onLine) {
+      enqueueOfflineAction({
+        id: `offline-${crypto.randomUUID()}`,
+        type: 'assignment_submit',
+        entityId: String(assignmentId),
+        endpoint: '/api/submissions',
+        method: 'POST',
+        body: {
+          assignmentId: String(assignmentId),
+          studentId: user.id,
+          content,
+        },
+        createdAt: Date.now(),
+        version: 1,
+        idempotencyKey: `offline-${crypto.randomUUID()}`,
+      });
+      setSubmitting(false);
+      return;
+    }
+
     try {
-      const response = await fetch('http://localhost:3001/api/submissions', {
+      const response = await fetch(apiUrl('/api/submissions'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -104,22 +126,36 @@ export default function AssignmentSubmissionPage() {
   };
 
   if (!user) {
-    return <div className="min-h-screen flex items-center justify-center"><p>Please log in</p></div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Please log in</p>
+      </div>
+    );
   }
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center"><p>Loading...</p></div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
   }
 
   if (!assignment) {
-    return <div className="min-h-screen flex items-center justify-center"><p>Assignment not found</p></div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Assignment not found</p>
+      </div>
+    );
   }
 
   return (
     <div className="min-h-screen p-8">
       <div className="max-w-3xl mx-auto">
         <Link href={`/my-courses/${courseId}`}>
-          <Button variant="secondary" className="mb-6">&larr; Back to Course</Button>
+          <Button variant="secondary" className="mb-6">
+            &larr; Back to Course
+          </Button>
         </Link>
 
         <Card>
@@ -136,12 +172,18 @@ export default function AssignmentSubmissionPage() {
               <div className="space-y-4">
                 <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded">
                   <p className="font-semibold">Submitted</p>
-                  <p className="text-sm">Submitted on: {new Date(submission.submittedAt).toLocaleDateString()}</p>
+                  <p className="text-sm">
+                    Submitted on: {new Date(submission.submittedAt).toLocaleDateString()}
+                  </p>
                 </div>
                 {submission.grade != null && (
                   <div className="bg-blue-50 border border-blue-200 text-blue-700 px-4 py-3 rounded">
-                    <p className="font-semibold">Grade: {submission.grade} / {assignment.maxPoints}</p>
-                    {submission.feedback && <p className="text-sm mt-2">Feedback: {submission.feedback}</p>}
+                    <p className="font-semibold">
+                      Grade: {submission.grade} / {assignment.maxPoints}
+                    </p>
+                    {submission.feedback && (
+                      <p className="text-sm mt-2">Feedback: {submission.feedback}</p>
+                    )}
                   </div>
                 )}
                 <div>
@@ -159,7 +201,9 @@ export default function AssignmentSubmissionPage() {
                   </div>
                 )}
                 <div>
-                  <label htmlFor="submission-answer" className="block text-sm font-medium mb-2">Your Answer</label>
+                  <label htmlFor="submission-answer" className="block text-sm font-medium mb-2">
+                    Your Answer
+                  </label>
                   <textarea
                     id="submission-answer"
                     value={content}

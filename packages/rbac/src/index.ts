@@ -8,25 +8,35 @@
  */
 
 import jwt, { JwtPayload } from 'jsonwebtoken';
+import {
+  ROLES,
+  PRIVILEGED_ROLES,
+  PERMISSIONS,
+  ROLE_PERMISSIONS,
+  ALL_ROLES,
+  hasPermission,
+  hasAnyPermission,
+  isPrivilegedRole,
+  isKnownRole,
+  permissionsForRole,
+} from './permissions';
+import type { Permission } from './permissions';
 
-export const ROLES = {
-  STUDENT: 'student',
-  TEACHER: 'teacher',
-  PARENT: 'parent',
-  TUTOR: 'tutor',
-  ADMIN: 'admin',
-} as const;
+export {
+  ROLES,
+  PRIVILEGED_ROLES,
+  PERMISSIONS,
+  ROLE_PERMISSIONS,
+  ALL_ROLES,
+  hasPermission,
+  hasAnyPermission,
+  isPrivilegedRole,
+  isKnownRole,
+  permissionsForRole,
+};
+export type { Role, Permission } from './permissions';
 
-export type Role = (typeof ROLES)[keyof typeof ROLES];
-
-/**
- * Roles that bypass role checks entirely.
- *
- * Admins are organisation-scoped operational staff, not superusers over the
- * whole installation: tenant isolation is enforced separately by
- * `assertSameOrganization` / ownership checks, never by the role gate.
- */
-export const PRIVILEGED_ROLES: readonly string[] = [ROLES.ADMIN];
+export const ACCESS_TOKEN_COOKIE = 'edunet_access';
 
 export interface AuthenticatedUser {
   id: string;
@@ -37,7 +47,7 @@ export interface AuthenticatedUser {
 /** True when `userRole` is explicitly allowed, or is a privileged role. */
 export function hasRole(userRole: string | undefined, allowedRoles: readonly string[]): boolean {
   if (!userRole) return false;
-  if (PRIVILEGED_ROLES.includes(userRole)) return true;
+  if (isPrivilegedRole(userRole)) return true;
   return allowedRoles.includes(userRole);
 }
 
@@ -75,6 +85,23 @@ export interface AccessTokenClaims extends JwtPayload {
   organizationId: string;
 }
 
+function readCookie(req: MinimalRequest, name: string): string | undefined {
+  const header = req.headers?.cookie;
+  if (typeof header !== 'string') return undefined;
+  for (const part of header.split(';')) {
+    const separator = part.indexOf('=');
+    if (separator === -1) continue;
+    if (part.slice(0, separator).trim() !== name) continue;
+    const value = part.slice(separator + 1).trim();
+    try {
+      return decodeURIComponent(value);
+    } catch {
+      return value;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Express middleware that verifies the bearer access token and populates
  * `req.user`. Rejects missing, malformed, expired, wrong-secret and
@@ -82,14 +109,18 @@ export interface AccessTokenClaims extends JwtPayload {
  */
 export function authenticate(req: MinimalRequest, res: MinimalResponse, next: NextFunction): void {
   const authHeader = req.headers?.authorization;
+  const token =
+    typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+      ? authHeader.substring(7)
+      : readCookie(req, ACCESS_TOKEN_COOKIE);
 
-  if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+  if (!token) {
     res.status(401).json({ error: 'No token provided' });
     return;
   }
 
   try {
-    const claims = jwt.verify(authHeader.substring(7), resolveSecret()) as AccessTokenClaims;
+    const claims = jwt.verify(token, resolveSecret()) as AccessTokenClaims;
 
     // Access tokens are issued with tokenKind='access'; refuse refresh tokens.
     if (claims.tokenKind !== 'access') {
@@ -121,6 +152,28 @@ export function authorize(...allowedRoles: string[]) {
     }
 
     if (!hasRole(req.user.role, allowedRoles)) {
+      res.status(403).json({ error: 'Insufficient permissions' });
+      return;
+    }
+
+    next();
+  };
+}
+
+/**
+ * Express middleware factory enforcing a granular permission.
+ *
+ * Prefer this over `authorize()` for new routes: it keeps role semantics in a
+ * single matrix and lets new roles be added without editing every service.
+ */
+export function requirePermission(...required: Permission[]) {
+  return (req: MinimalRequest, res: MinimalResponse, next: NextFunction): void => {
+    if (!req.user) {
+      res.status(401).json({ error: 'Not authenticated' });
+      return;
+    }
+
+    if (!hasPermission(req.user.role, required)) {
       res.status(403).json({ error: 'Insufficient permissions' });
       return;
     }

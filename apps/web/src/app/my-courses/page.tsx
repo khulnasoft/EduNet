@@ -1,5 +1,7 @@
 'use client';
 
+import { apiUrl } from '@/lib/api-url';
+
 import { useEffect, useState } from 'react';
 import { useAuth } from '@edunet/auth';
 import { Button } from '@edunet/ui';
@@ -31,14 +33,11 @@ export default function MyCoursesPage() {
 
     const fetchEnrollments = async () => {
       try {
-        const response = await fetch(
-          `http://localhost:3001/api/enrollments?studentId=${user.id}`,
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          }
-        );
+        const response = await fetch(apiUrl(`/api/enrollments?studentId=${user.id}`), {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        });
 
         if (!response.ok) {
           throw new Error('Failed to fetch enrollments');
@@ -86,6 +85,9 @@ export default function MyCoursesPage() {
         <div className="flex justify-between items-center mb-8">
           <h1 className="text-3xl font-bold">My Courses</h1>
           <div className="flex gap-4">
+            <Link href="/library">
+              <Button variant="secondary">My Library</Button>
+            </Link>
             <Link href="/courses">
               <Button variant="secondary">Browse Courses</Button>
             </Link>
@@ -105,7 +107,10 @@ export default function MyCoursesPage() {
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {enrollments.map((enrollment) => (
-              <div key={enrollment.id} className="border rounded-lg p-6 hover:shadow-lg transition-shadow">
+              <div
+                key={enrollment.id}
+                className="border rounded-lg p-6 hover:shadow-lg transition-shadow"
+              >
                 <h2 className="text-xl font-semibold mb-2">{enrollment.course.title}</h2>
                 <p className="text-gray-600 mb-4 line-clamp-3">{enrollment.course.description}</p>
                 <div className="flex justify-between items-center text-sm text-gray-500 mb-4">

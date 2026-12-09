@@ -1,5 +1,8 @@
 'use client';
 
+import { apiUrl } from '@/lib/api-url';
+import { enqueueOfflineAction } from '@/lib/offline-queue';
+
 import { useEffect, useState } from 'react';
 import { useAuth } from '@edunet/auth';
 import { Button, Card, CardHeader, CardContent } from '@edunet/ui';
@@ -40,23 +43,21 @@ export default function QuizTakingPage() {
 
     const fetchQuiz = async () => {
       try {
-        const quizRes = await fetch(
-          `http://localhost:3001/api/assessments/quizzes/${quizId}`,
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
+        const quizRes = await fetch(apiUrl(`/api/assessments/quizzes/${quizId}`), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
         if (quizRes.ok) {
           const quizData = await quizRes.json();
           setQuiz(quizData);
 
-          const questionsRes = await fetch(
-            `http://localhost:3001/api/assessments/questions?quizId=${quizId}`,
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
+          const questionsRes = await fetch(apiUrl(`/api/assessments/questions?quizId=${quizId}`), {
+            headers: { Authorization: `Bearer ${token}` },
+          });
           if (questionsRes.ok) {
             setQuestions(await questionsRes.json());
           }
 
-          const attemptRes = await fetch('http://localhost:3001/api/assessments/quiz-attempts', {
+          const attemptRes = await fetch(apiUrl('/api/assessments/quiz-attempts'), {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -85,18 +86,32 @@ export default function QuizTakingPage() {
     setSubmitting(true);
     setError('');
 
+    if (!navigator.onLine) {
+      enqueueOfflineAction({
+        id: `offline-${crypto.randomUUID()}`,
+        type: 'assessment_answer',
+        entityId: attemptId,
+        endpoint: `/api/assessments/quiz-attempts/${attemptId}/submit`,
+        method: 'PUT',
+        body: { answers },
+        createdAt: Date.now(),
+        version: 1,
+        idempotencyKey: `offline-${crypto.randomUUID()}`,
+      });
+      setSubmitting(false);
+      setError('Quiz saved offline. It will be submitted when you reconnect.');
+      return;
+    }
+
     try {
-      const response = await fetch(
-        `http://localhost:3001/api/assessments/quiz-attempts/${attemptId}/submit`,
-        {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify({ answers }),
-        }
-      );
+      const response = await fetch(apiUrl(`/api/assessments/quiz-attempts/${attemptId}/submit`), {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ answers }),
+      });
 
       if (!response.ok) {
         const errorData = await response.json();
@@ -113,11 +128,19 @@ export default function QuizTakingPage() {
   };
 
   if (!user) {
-    return <div className="min-h-screen flex items-center justify-center"><p>Please log in</p></div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Please log in</p>
+      </div>
+    );
   }
 
   if (loading) {
-    return <div className="min-h-screen flex items-center justify-center"><p>Loading...</p></div>;
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
   }
 
   if (result) {
@@ -131,12 +154,16 @@ export default function QuizTakingPage() {
             <CardContent>
               <div className="text-center py-8">
                 <p className="text-4xl font-bold mb-2">{result.score}</p>
-                <p className={`text-xl ${result.passed === 'true' ? 'text-green-600' : 'text-red-600'}`}>
+                <p
+                  className={`text-xl ${result.passed === 'true' ? 'text-green-600' : 'text-red-600'}`}
+                >
                   {result.passed === 'true' ? 'Passed' : 'Failed'}
                 </p>
               </div>
               <Link href={`/my-courses/${courseId}/assessments`}>
-                <Button variant="primary" className="w-full">Back to Assessments</Button>
+                <Button variant="primary" className="w-full">
+                  Back to Assessments
+                </Button>
               </Link>
             </CardContent>
           </Card>
@@ -149,7 +176,9 @@ export default function QuizTakingPage() {
     <div className="min-h-screen p-8">
       <div className="max-w-3xl mx-auto">
         <Link href={`/my-courses/${courseId}/assessments`}>
-          <Button variant="secondary" className="mb-6">&larr; Back to Assessments</Button>
+          <Button variant="secondary" className="mb-6">
+            &larr; Back to Assessments
+          </Button>
         </Link>
 
         <Card>
@@ -175,7 +204,8 @@ export default function QuizTakingPage() {
                     <span className="text-sm text-gray-500 ml-2">({question.points} pts)</span>
                   </p>
 
-                  {(question.type === 'multiple_choice' || question.type === 'true_false') && question.options ? (
+                  {(question.type === 'multiple_choice' || question.type === 'true_false') &&
+                  question.options ? (
                     <div className="space-y-2">
                       {question.options.map((option: any, i: number) => (
                         <label key={i} className="flex items-center gap-2">
@@ -184,7 +214,9 @@ export default function QuizTakingPage() {
                             name={question.id}
                             value={option.text || option}
                             checked={answers[question.id] === (option.text || option)}
-                            onChange={(e) => setAnswers({ ...answers, [question.id]: e.target.value })}
+                            onChange={(e) =>
+                              setAnswers({ ...answers, [question.id]: e.target.value })
+                            }
                             className="w-4 h-4 text-blue-600"
                           />
                           <span>{option.text || option}</span>
