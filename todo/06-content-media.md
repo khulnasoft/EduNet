@@ -1,19 +1,19 @@
 # TODO — 06 Content Media
 
 - [ ] CMS
-- [ ] documents
-- [ ] PDF
-- [ ] image
-- [ ] audio
-- [ ] video
+- [x] documents
+- [x] PDF
+- [x] image
+- [x] audio
+- [x] video
 - [ ] metadata
 - [ ] tags
-- [ ] versioning
+- [x] versioning
 - [ ] moderation
 - [ ] approval
 - [ ] publishing
-- [ ] upload validation
+- [x] upload validation
 - [ ] malware scan
 - [ ] transcoding
 - [ ] CDN
-- [ ] signed URLs
+- [x] signed URLs

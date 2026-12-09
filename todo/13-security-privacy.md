@@ -1,21 +1,21 @@
 # TODO — 13 Security Privacy
 
-- [ ] threat model
-- [ ] TLS
+- [x] threat model
+- [x] TLS
 - [ ] encryption at rest
-- [ ] secrets
-- [ ] RBAC
-- [ ] MFA
-- [ ] API authorization
-- [ ] rate limiting
+- [x] secrets
+- [x] RBAC
+- [x] MFA
+- [x] API authorization
+- [x] rate limiting
 - [ ] WAF
 - [ ] DDoS
 - [ ] SAST
 - [ ] DAST
-- [ ] dependency scanning
+- [x] dependency scanning
 - [ ] penetration testing
-- [ ] privacy
-- [ ] consent
+- [x] privacy
+- [x] consent
 - [ ] child privacy
 - [ ] retention
 - [ ] deletion

@@ -1,15 +1,15 @@
 # TODO — 02 Design System
 
 - [ ] brand
-- [ ] tokens
-- [ ] typography
-- [ ] spacing
-- [ ] grid
+- [x] tokens
+- [x] typography
+- [x] spacing
+- [x] grid
 - [ ] icons
-- [ ] forms
-- [ ] tables
-- [ ] feedback states
+- [x] forms
+- [x] tables
+- [x] feedback states
 - [ ] dark mode
-- [ ] responsive
-- [ ] Bengali typography
-- [ ] accessibility
+- [x] responsive
+- [x] Bengali typography
+- [x] accessibility

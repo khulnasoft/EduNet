@@ -1,15 +1,15 @@
 # TODO — 04 Users Orgs
 
-- [ ] student profile
-- [ ] teacher profile
-- [ ] parent relationship
-- [ ] institution
-- [ ] school
+- [x] student profile
+- [x] teacher profile
+- [x] parent relationship
+- [x] institution
+- [x] school
 - [ ] campus
 - [ ] department
-- [ ] class
-- [ ] section
-- [ ] academic year
-- [ ] term
-- [ ] subject
-- [ ] enrollment
+- [x] class
+- [x] section
+- [x] academic year
+- [x] term
+- [x] subject
+- [x] enrollment

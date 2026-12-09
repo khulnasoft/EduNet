@@ -1,19 +1,19 @@
 # TODO — 07 Assessment
 
-- [ ] assignments
-- [ ] submission
-- [ ] resubmission
-- [ ] rubrics
-- [ ] grading
-- [ ] feedback
-- [ ] MCQ
-- [ ] multiple select
-- [ ] true/false
-- [ ] short answer
-- [ ] long answer
-- [ ] matching
+- [x] assignments
+- [x] submission
+- [x] resubmission
+- [x] rubrics
+- [x] grading
+- [x] feedback
+- [x] MCQ
+- [x] multiple select
+- [x] true/false
+- [x] short answer
+- [x] long answer
+- [x] matching
 - [ ] fill blank
-- [ ] question bank
-- [ ] randomization
-- [ ] timer
-- [ ] attempts
+- [x] question bank
+- [x] randomization
+- [x] timer
+- [x] attempts

@@ -1,22 +1,22 @@
 # TODO — 15 Qa Dr Support
 
-- [ ] unit testing
-- [ ] integration testing
-- [ ] E2E
+- [x] unit testing
+- [x] integration testing
+- [x] E2E
 - [ ] regression
-- [ ] accessibility
+- [x] accessibility
 - [ ] security testing
-- [ ] offline testing
+- [x] offline testing
 - [ ] low-bandwidth testing
 - [ ] browser testing
 - [ ] mobile testing
-- [ ] migration testing
-- [ ] backup
+- [x] migration testing
+- [x] backup
 - [ ] restore
 - [ ] RPO
 - [ ] RTO
 - [ ] DR drill
 - [ ] help center
-- [ ] ticketing
-- [ ] SLA
-- [ ] escalation
+- [x] ticketing
+- [x] SLA
+- [x] escalation

@@ -5,8 +5,8 @@
 must be updated after every meaningful checkpoint.
 
 `todo/100-production-gates.md` is the production gate ledger. The numbered files
-in this directory (00–16) are the original implementation checklists and are kept
-for historical traceability; many boxes are stale.
+in this directory (00–16) are the original implementation checklists, refreshed
+against the live checkout on 2026-12-09; unchecked boxes still require evidence.
 
 Use these instead:
 

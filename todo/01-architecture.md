@@ -1,14 +1,14 @@
 # TODO — 01 Architecture
 
-- [ ] architecture principles
-- [ ] domain boundaries
-- [ ] API-first
+- [x] architecture principles
+- [x] domain boundaries
+- [x] API-first
 - [ ] event-driven design
-- [ ] data architecture
-- [ ] storage
-- [ ] media
-- [ ] analytics
-- [ ] AI
+- [x] data architecture
+- [x] storage
+- [x] media
+- [x] analytics
+- [x] AI
 - [ ] DR
 - [ ] multi-AZ
 - [ ] multi-region

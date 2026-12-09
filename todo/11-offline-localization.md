@@ -1,18 +1,18 @@
 # TODO — 11 Offline Localization
 
-- [ ] PWA
-- [ ] service worker
-- [ ] local database
+- [x] PWA
+- [x] service worker
+- [x] local database
 - [ ] offline lessons
-- [ ] offline assignments
-- [ ] offline notes
-- [ ] offline progress
-- [ ] sync queue
-- [ ] retry
-- [ ] conflict resolution
-- [ ] background sync
+- [x] offline assignments
+- [x] offline notes
+- [x] offline progress
+- [x] sync queue
+- [x] retry
+- [x] conflict resolution
+- [x] background sync
 - [ ] data saver
 - [ ] adaptive media
-- [ ] Bengali
-- [ ] English
+- [x] Bengali
+- [x] English
 - [ ] localized notifications

@@ -1,13 +1,13 @@
 # TODO — 00 Foundation
 
-- [ ] project vision
-- [ ] scope
-- [ ] MVP scope
-- [ ] requirements
-- [ ] acceptance criteria
-- [ ] KPIs
+- [x] project vision
+- [x] scope
+- [x] MVP scope
+- [x] requirements
+- [x] acceptance criteria
+- [x] KPIs
 - [ ] budget
-- [ ] team
-- [ ] milestones
-- [ ] risk register
-- [ ] roadmap
+- [x] team
+- [x] milestones
+- [x] risk register
+- [x] roadmap
