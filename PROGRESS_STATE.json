@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "project": "EduNet",
   "purpose": "Canonical resumable execution state for autonomous agents. Update after every meaningful checkpoint.",
-  "lastUpdated": "2026-12-09T18:40:00Z",
+  "lastUpdated": "2026-12-09T18:55:00Z",
   "repository": {
     "path": "/vercel/share/v0-project",
     "remote": "https://github.com/iscexpo-dev/EduNet.git",
@@ -62,17 +62,17 @@
     "unitTests": {
       "status": "PASS",
       "command": "pnpm turbo run test --concurrency=2",
-      "evidence": "51/51 tasks; ai 21 tests (incl. 3 escalation-ticket tests), platform 39, analytics 19, content 46, identity 56; all suites pass (2026-12-09)"
+      "evidence": "51/51 tasks; ai 21, analytics 22 (incl. 3 KPI tests), platform 39, content 46, identity 56; all suites pass (2026-12-09)"
     },
     "build": {
       "status": "PASS",
       "command": "pnpm --filter @edunet/web build && pnpm --filter @edunet/content build",
-      "evidence": "Next.js 16.4.3 Turbopack production build via turbo build graph (29/29 tasks) includes all routes; all service tsc builds pass (2026-12-09)"
+      "evidence": "Next.js 16.4.6 Turbopack production build via turbo build graph (29/29 tasks) includes all routes; all service tsc builds pass (2026-12-09)"
     },
     "audit": {
       "status": "PASS",
       "command": "pnpm audit --audit-level=high",
-      "evidence": "0 high/critical after cross-spawn ^7.1.1 and ws ^8.23.0 overrides (dev-only transitive deps via eslint/jsdom); 14 moderate remain (2026-12-09)"
+      "evidence": "0 high/critical after cross-spawn ^7.1.1, ws ^8.23.0 and Next.js 16.4.3→16.4.6 security upgrade; 7 moderate remain (2026-12-09)"
     },
     "migrationStaticCheck": {
       "status": "PASS",
@@ -189,7 +189,7 @@
     },
     "analytics": {
       "status": "PARTIAL",
-      "gap": "Tenant/owner-scoped endpoints and teacher course dashboard (2026-10-27); no KPI pipeline, warehouse or export"
+      "gap": "Tenant/owner-scoped endpoints, teacher dashboard and org KPI report at GET /api/analytics/kpis (DAU/MAU, completion, submission, on-time and pass rates from persisted data) with admin KPI cards at /admin (2026-12-09); no warehouse, scheduled snapshots or export"
     },
     "ai": {
       "status": "PARTIAL",
@@ -281,7 +281,7 @@
     },
     "kpi": {
       "status": "PARTIAL",
-      "gap": "Definitions exist; collection/reporting pipeline not wired"
+      "gap": "KPI definitions exist; GET /api/analytics/kpis computes DAU/MAU/completion/submission/on-time/pass rates from persisted sessions, enrollments, assignments, submissions and quiz attempts (2026-12-09); no scheduled snapshots, warehouse or export pipeline"
     },
     "releaseGovernance": {
       "status": "PARTIAL",
@@ -289,10 +289,10 @@
     }
   },
   "activeCheckpoint": {
-    "id": "checkpoint-29-ai-human-escalation",
-    "description": "Wired the AI human escalation path: messages flagged requiresHuman (crisis/abuse) now open an urgent 'safety' support ticket (60-minute SLA, internal note with conversation id and PII-redacted excerpt) via createEscalationTicket, best-effort with audit; added buildEscalationTicket policy + 3 tests; fixed audit gate with cross-spawn/ws overrides.",
-    "startedAt": "2026-12-09T18:20:00Z",
-    "completedAt": "2026-12-09T18:40:00Z",
+    "id": "checkpoint-30-kpi-pipeline",
+    "description": "Added org KPI pipeline: GET /api/analytics/kpis (analytics:export) computes DAU/MAU from sessions, completion from enrollments, submission/on-time rates from assignments+submissions, pass rate from quiz attempts via read-only projections; composeKpis/ratePercent pure policy + 3 tests; admin /admin KPI cards; upgraded Next.js 16.4.3→16.4.6 for a security advisory.",
+    "startedAt": "2026-12-09T18:40:00Z",
+    "completedAt": "2026-12-09T18:55:00Z",
     "status": "COMPLETE"
   },
   "checkpoints": [
@@ -811,6 +811,32 @@
         "todo/ACTIVE-PLAN.md",
         "PROGRESS_STATE.json"
       ]
+    },
+    {
+      "id": "checkpoint-30-kpi-pipeline",
+      "at": "2026-12-09T18:55:00Z",
+      "summary": "Wired the KPI reporting pipeline: GET /api/analytics/kpis (requires analytics:export) returns an org-scoped report computed from persisted data — DAU/MAU/window-active users from sessions, user/course/enrollment counts, course completion rate (completed enrollments), assignment submission and on-time rates (submissions vs active assignments x active enrollments), and assessment pass rate (passed submitted quiz attempts via read-only table projections). composeKpis/ratePercent are pure and unit-tested; rates are null on empty denominators and each KPI ships its definition. Admin /admin page shows KPI cards with loading/error/empty states. Also upgraded next 16.4.3→16.4.6 after the build's security check flagged a known vulnerability (SecurityFatalError); audit moderates dropped 14→7.",
+      "evidence": [
+        "turbo run typecheck+lint: 68 tasks, 0 errors",
+        "turbo run test: 51/51 tasks; analytics 22/22 incl. 3 new KPI tests",
+        "turbo run build: 29/29 tasks; Next.js 16.4.6 production build clean (no security nudge)",
+        "pnpm audit --audit-level=high PASS (7 moderate remain)",
+        "pnpm db:check / ops:test / format:check unchanged and previously PASS"
+      ],
+      "artifacts": [
+        "services/analytics/src/db.ts",
+        "services/analytics/src/handlers.ts",
+        "services/analytics/src/policy.ts",
+        "services/analytics/src/policy.test.ts",
+        "services/analytics/src/routes.ts",
+        "apps/web/src/app/admin/page.tsx",
+        "package.json",
+        "apps/web/package.json",
+        "pnpm-lock.yaml",
+        "docs/api/endpoints.md",
+        "todo/ACTIVE-PLAN.md",
+        "PROGRESS_STATE.json"
+      ]
     }
   ],
   "blockers": [
@@ -841,7 +867,7 @@
   ],
   "nextActions": [
     "Configure real AI provider credentials (AI_GATEWAY_URL/AI_GATEWAY_API_KEY) — external secret required; escalation path to support desk is now implemented.",
-    "Wire the KPI collection pipeline from persisted data.",
+    "KPI reporting endpoint shipped (checkpoint 30); remaining: scheduled KPI snapshots, warehouse/export pipeline, AI provider credentials, DAST and MFA/SSO.",
     "Close remaining security hardening: DAST and MFA/SSO."
   ],
   "filesOfRecord": {

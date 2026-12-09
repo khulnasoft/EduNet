@@ -58,3 +58,126 @@ export function scorePercent(
   if (!Number.isFinite(max) || max <= 0) return null;
   return Math.round((Math.min(Math.max(score, 0), max) / max) * 10000) / 100;
 }
+
+// ---------------------------------------------------------------------------
+// Organization KPI reporting
+// ---------------------------------------------------------------------------
+
+/** Ratio as a percentage rounded to two decimals; null when undefined. */
+export function ratePercent(numerator: number, denominator: number): number | null {
+  if (!Number.isFinite(numerator) || !Number.isFinite(denominator) || denominator <= 0) {
+    return null;
+  }
+  return Math.round((numerator / denominator) * 10000) / 100;
+}
+
+/** Raw counts collected from persisted tables; rates are derived, not stored. */
+export interface KpiCounts {
+  totalUsers: number;
+  verifiedUsers: number;
+  dau: number;
+  mau: number;
+  activeUsersInWindow: number;
+  totalCourses: number;
+  activeCourses: number;
+  totalEnrollments: number;
+  completedEnrollments: number;
+  activeAssignments: number;
+  expectedSubmissions: number;
+  submissions: number;
+  onTimeSubmissions: number;
+  assessmentAttempts: number;
+  assessmentPassed: number;
+}
+
+export interface OrganizationKpis {
+  days: number;
+  generatedAt: string;
+  window: { from: string; to: string };
+  definitions: {
+    dau: string;
+    mau: string;
+    courseCompletionRate: string;
+    assignmentSubmissionRate: string;
+    assessmentPassRate: string;
+  };
+  users: {
+    total: number;
+    verified: number;
+    dau: number;
+    mau: number;
+    activeInWindow: number;
+  };
+  courses: { total: number; active: number };
+  enrollments: {
+    total: number;
+    completed: number;
+    completionRate: number | null;
+  };
+  assignments: {
+    active: number;
+    expectedSubmissions: number;
+    submissions: number;
+    onTimeSubmissions: number;
+    submissionRate: number | null;
+    onTimeRate: number | null;
+  };
+  assessments: {
+    attempts: number;
+    passed: number;
+    passRate: number | null;
+  };
+}
+
+/**
+ * Composes the KPI report from raw counts. DAU counts distinct users who
+ * created an authentication session since UTC midnight; MAU uses a fixed
+ * 30-day window. Completion is enrollment status 'completed'; submission rates
+ * use active enrollments per active assignment as the expected denominator;
+ * pass rate covers submitted quiz attempts only.
+ */
+export function composeKpis(
+  counts: KpiCounts,
+  days: number,
+  now: Date = new Date(),
+): OrganizationKpis {
+  const from = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
+  return {
+    days,
+    generatedAt: now.toISOString(),
+    window: { from: from.toISOString(), to: now.toISOString() },
+    definitions: {
+      dau: 'Distinct users with an authentication session created since UTC midnight',
+      mau: 'Distinct users with an authentication session created in the last 30 days',
+      courseCompletionRate: 'Enrollments with status completed / all enrollments',
+      assignmentSubmissionRate: 'Submissions / (active assignments x active enrollments)',
+      assessmentPassRate: 'Submitted quiz attempts marked passed / all submitted attempts',
+    },
+    users: {
+      total: counts.totalUsers,
+      verified: counts.verifiedUsers,
+      dau: counts.dau,
+      mau: counts.mau,
+      activeInWindow: counts.activeUsersInWindow,
+    },
+    courses: { total: counts.totalCourses, active: counts.activeCourses },
+    enrollments: {
+      total: counts.totalEnrollments,
+      completed: counts.completedEnrollments,
+      completionRate: ratePercent(counts.completedEnrollments, counts.totalEnrollments),
+    },
+    assignments: {
+      active: counts.activeAssignments,
+      expectedSubmissions: counts.expectedSubmissions,
+      submissions: counts.submissions,
+      onTimeSubmissions: counts.onTimeSubmissions,
+      submissionRate: ratePercent(counts.submissions, counts.expectedSubmissions),
+      onTimeRate: ratePercent(counts.onTimeSubmissions, counts.expectedSubmissions),
+    },
+    assessments: {
+      attempts: counts.assessmentAttempts,
+      passed: counts.assessmentPassed,
+      passRate: ratePercent(counts.assessmentPassed, counts.assessmentAttempts),
+    },
+  };
+}

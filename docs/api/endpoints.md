@@ -165,6 +165,14 @@ dashboard for all roles.
 | GET | `/courses/:courseId/analytics/students` | Teacher/Admin | Student performance |
 | GET | `/courses/:courseId/analytics/assignments` | Teacher/Admin | Assignment performance |
 | GET | `/courses/:courseId/analytics/engagement` | Teacher/Admin | Course engagement (`?days=`, default 30, max 365) |
+| GET | `/kpis` | `analytics:export` | Organization KPI report (`?days=`, default 30, max 365) |
+
+`GET /kpis` returns DAU/MAU (distinct users with an authentication session),
+user/course/enrollment counts, course completion rate (completed enrollments /
+total), assignment submission and on-time rates (submissions / active
+assignments × active enrollments), and assessment pass rate (passed submitted
+quiz attempts / all submitted attempts). Rates are `null` when the denominator
+is zero; each KPI includes its definition in the response.
 
 All analytics routes require organization context. The course must belong to the
 caller's organization and the caller must be its owning teacher or an

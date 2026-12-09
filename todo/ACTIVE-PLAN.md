@@ -84,9 +84,12 @@ Ordered by risk. Items marked `[!]` need external infrastructure.
       type/sort/pagination parsing and 21 unit tests (2026-10-25).
 - [x] AI human escalation path: `requiresHuman` flags open urgent `safety`
       support tickets (2026-12-09, checkpoint 29).
+- [x] KPI reporting pipeline: `GET /api/analytics/kpis` computes DAU/MAU,
+      completion, submission/on-time and pass rates from persisted data;
+      admin KPI cards at `/admin` (2026-12-09, checkpoint 30). Scheduled
+      snapshots/warehouse export remain open.
 - [!] AI provider credentials (`AI_GATEWAY_URL`/`AI_GATEWAY_API_KEY`) — external
       secret required; code path is env-driven and documented.
-- [ ] KPI collection pipeline from persisted data.
 - [ ] Pilot cohort/training/support rota; execution remains NOT STARTED.
 
 ## Checkpoint 4 — Documentation truth pass — COMPLETE 2026-10-24
@@ -361,6 +364,29 @@ Ordered by risk. Items marked `[!]` need external infrastructure.
       build 29/29 (Next.js 16.4.3 production build), `db:check` 6 migrations,
       `ops:test` and `format:check` PASS, audit PASS. PostgreSQL, Docker and
       Playwright gates remain BLOCKED in this sandbox.
+
+## Checkpoint 30 — KPI reporting pipeline — COMPLETE 2026-12-09
+
+- [x] `GET /api/analytics/kpis?days=` (default 30, max 365) gated by
+      `analytics:export`; org-scoped counts from persisted `sessions`,
+      `users`, `courses`, `enrollments`, `assignments`, `submissions` and
+      quiz attempts (read-only projections of assessment-owned tables).
+- [x] DAU = distinct users with a session since UTC midnight; MAU = 30-day
+      window; completion = completed enrollments / total; submission and
+      on-time rates = submissions / (active assignments × active
+      enrollments); pass rate = passed submitted attempts / submitted
+      attempts. Rates are `null` on empty denominators; definitions ship in
+      the response.
+- [x] `composeKpis`/`ratePercent` pure policy with 3 new tests; analytics
+      suite 22/22.
+- [x] `/admin` shows KPI cards (DAU, MAU, users, courses, completion,
+      submission, on-time, pass rate) with loading/error/empty states.
+- [x] Upgraded `next` 16.4.3 → 16.4.6 after `next build` raised
+      SecurityFatalError for a known vulnerability; audit moderates dropped
+      14 → 7.
+- [x] Evidence: typecheck+lint 68 tasks 0 errors, tests 51/51, build 29/29
+      (Next.js 16.4.6), `pnpm audit --audit-level=high` PASS. PostgreSQL,
+      Docker and Playwright gates remain BLOCKED in this sandbox.
 
 ## Definition of done for this run
 
