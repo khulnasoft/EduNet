@@ -1,12 +1,12 @@
 # TODO — 12 Admin Integrations
 
-- [ ] admin dashboard
-- [ ] user management
-- [ ] school management
-- [ ] content moderation
-- [ ] audit logs
-- [ ] system health
-- [ ] REST
+- [x] admin dashboard
+- [x] user management
+- [x] school management
+- [x] content moderation
+- [x] audit logs
+- [x] system health
+- [x] REST
 - [ ] webhooks
 - [ ] OAuth
 - [ ] OIDC

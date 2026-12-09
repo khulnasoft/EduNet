@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   assessSafety,
+  buildEscalationTicket,
   buildPrompt,
   checkQuota,
   crisisResponse,
@@ -160,5 +161,42 @@ describe('crisis response', () => {
     expect(response.message).toContain('trusted adult');
     expect(response.actions).toContain('Contact local emergency services if in immediate danger');
     expect(response.actions.at(-1)).toContain('https://example.org/counsellor');
+  });
+});
+
+describe('buildEscalationTicket', () => {
+  it('creates an urgent safety ticket with the redacted excerpt', () => {
+    const ticket = buildEscalationTicket({
+      categories: ['crisis'],
+      conversationId: 'conv-1',
+      redactedExcerpt: '  I want to die  ',
+    });
+    expect(ticket.category).toBe('safety');
+    expect(ticket.priority).toBe('urgent');
+    expect(ticket.subject).toContain('crisis');
+    expect(ticket.description).toContain('conv-1');
+    expect(ticket.description).toContain('I want to die');
+  });
+
+  it('normalises whitespace and truncates long excerpts', () => {
+    const ticket = buildEscalationTicket({
+      categories: ['abuse'],
+      conversationId: 'conv-2',
+      redactedExcerpt: `line one\n\n${'x'.repeat(2_000)}`,
+    });
+    expect(ticket.description).not.toContain('\n\n');
+    const line = ticket.description.split('\n').find((l) => l.startsWith('Redacted excerpt: '))!;
+    expect(line.length).toBeLessThanOrEqual('Redacted excerpt: '.length + 1_000);
+  });
+
+  it('handles empty categories and empty excerpts', () => {
+    const ticket = buildEscalationTicket({
+      categories: [],
+      conversationId: 'conv-3',
+      redactedExcerpt: '   ',
+    });
+    expect(ticket.subject).toContain('requires_human');
+    expect(ticket.description).not.toContain('Redacted excerpt');
+    expect(ticket.subject.length).toBeLessThanOrEqual(200);
   });
 });

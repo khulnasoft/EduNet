@@ -1,17 +1,17 @@
 # TODO — 05 Lms
 
-- [ ] course catalog
-- [ ] course creation
-- [ ] publishing
-- [ ] enrollment
+- [x] course catalog
+- [x] course creation
+- [x] publishing
+- [x] enrollment
 - [ ] modules
-- [ ] lessons
+- [x] lessons
 - [x] objectives (course CRUD, lesson linking and teacher authoring UI)
 - [ ] prerequisites
-- [ ] progress
+- [x] progress
 - [ ] resume
 - [x] bookmarks (student API and learn-page controls)
 - [x] notes (student API and learn-page controls)
 - [ ] favorites
-- [ ] completion
+- [x] completion
 - [ ] certificates

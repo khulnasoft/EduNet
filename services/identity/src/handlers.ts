@@ -13,6 +13,7 @@ import { Request, Response } from 'express';
 import {
   loginSchema,
   registerSchema,
+  mfaCodeSchema,
   passwordResetRequestSchema,
   passwordResetConfirmSchema,
   tokenConfirmSchema,
@@ -30,13 +31,25 @@ import {
   sha256Hex,
   anonymizeIp,
   evaluateLockout,
+  detectSuspiciousLogin,
   tokenTtlMs,
   normalizeEmail,
+  SUSPICIOUS_FAILURE_WINDOW_MS,
+  SUSPICIOUS_LOGIN_LOOKBACK_MS,
 } from './security';
 import type { AuthRequest } from './middleware';
 import { clearAuthCookies, readCookie, setAuthCookies, REFRESH_COOKIE } from './cookies';
 import type { TokenKind } from './security';
 import type { AuditEventType } from './db';
+import {
+  classifyMfaCode,
+  decryptSecret,
+  encryptSecret,
+  generateRecoveryCodes,
+  generateTotpSecret,
+  otpauthUrl,
+  verifyTotp,
+} from './mfa';
 import {
   findUserByEmail,
   findUserById,
@@ -55,6 +68,13 @@ import {
   revokeSession,
   revokeAllSessions,
   listAuditEvents,
+  listRecentLoginContexts,
+  getMfaCredential,
+  upsertMfaSecret,
+  setMfaRecoveryCodes,
+  setMfaEnabled,
+  consumeRecoveryCode,
+  deleteMfaCredential,
 } from './db';
 
 function clientIp(req: Request): string {
@@ -199,6 +219,68 @@ export async function loginHandler(req: Request, res: Response) {
       return res.status(401).json({ error: 'Invalid credentials' });
     }
 
+    // Second factor: accounts with MFA enabled must present a TOTP or
+    // recovery code before any token is issued.
+    const mfaCredential = await getMfaCredential(user.id);
+    if (mfaCredential?.enabled) {
+      const supplied = typeof data.mfaCode === 'string' ? data.mfaCode.trim() : '';
+      const matched = supplied
+        ? classifyMfaCode(
+            {
+              secretBase32: decryptSecret(mfaCredential.secretEncrypted),
+              recoveryHashes: mfaCredential.recoveryCodeHashes ?? [],
+            },
+            supplied,
+          )
+        : null;
+
+      if (!matched) {
+        await recordAuditEvent({
+          userId: user.id,
+          organizationId: user.organizationId,
+          eventType: 'login_failure',
+          outcome: 'failure',
+          ipHash,
+          userAgent: userAgent,
+          metadata: { reason: supplied ? 'mfa_invalid' : 'mfa_missing' },
+        });
+        return res.status(401).json({
+          error: supplied ? 'Invalid MFA code' : 'MFA code required',
+          code: supplied ? 'mfa_invalid' : 'mfa_required',
+        });
+      }
+
+      if (matched.kind === 'recovery' && matched.hash) {
+        await consumeRecoveryCode(user.id, matched.hash);
+      }
+    }
+
+    // Suspicious-login heuristics: flag unseen IP/device contexts and
+    // successes that immediately follow a burst of failures. Detection runs
+    // before the login_success audit row is written so the current attempt is
+    // not counted as its own "known" context.
+    const priorContexts = await listRecentLoginContexts(user.id, SUSPICIOUS_LOGIN_LOOKBACK_MS);
+    const recentFailures = (
+      await listRecentFailedLogins({ userId: user.id }, SUSPICIOUS_FAILURE_WINDOW_MS)
+    ).length;
+    const suspicious = detectSuspiciousLogin({
+      priorContexts,
+      ipHash,
+      userAgent,
+      recentFailureCount: recentFailures,
+    });
+    if (suspicious.suspicious) {
+      await recordAuditEvent({
+        userId: user.id,
+        organizationId: user.organizationId,
+        eventType: 'suspicious_login',
+        outcome: 'success',
+        ipHash,
+        userAgent: userAgent,
+        metadata: { flags: suspicious.flags },
+      });
+    }
+
     const token = generateAccessToken({
       userId: user.id,
       role: user.role,
@@ -226,6 +308,8 @@ export async function loginHandler(req: Request, res: Response) {
     res.json({
       token,
       refreshToken,
+      suspiciousLogin: suspicious.suspicious,
+      securityFlags: suspicious.flags.length > 0 ? suspicious.flags : undefined,
       user: {
         id: user.id,
         email: user.email,
@@ -485,6 +569,112 @@ export async function listAuditHandler(req: AuthRequest, res: Response) {
       offset: typeof req.query.offset === 'string' ? Number(req.query.offset) : undefined,
     });
     res.json(events);
+  } catch (error: any) {
+    res.status(500).json({ error: error.message });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// MFA (TOTP) management — authenticated self-service only
+// ---------------------------------------------------------------------------
+
+function mfaContext(req: AuthRequest, res: Response) {
+  if (!req.user) {
+    res.status(401).json({ error: 'Not authenticated' });
+    return null;
+  }
+  return req.user;
+}
+
+/** Generates (or regenerates) a pending TOTP secret for the caller. */
+export async function mfaSetupHandler(req: AuthRequest, res: Response) {
+  try {
+    const user = mfaContext(req, res);
+    if (!user) return;
+    const credential = await getMfaCredential(user.id);
+    if (credential?.enabled) {
+      return res.status(409).json({ error: 'MFA is already enabled; disable it first' });
+    }
+    const secret = generateTotpSecret();
+    await upsertMfaSecret(user.id, encryptSecret(secret));
+    res.json({
+      secret,
+      otpauthUrl: otpauthUrl(secret, user.id),
+    });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+}
+
+/** Verifies a TOTP code and activates MFA, returning one-time recovery codes. */
+export async function mfaEnableHandler(req: AuthRequest, res: Response) {
+  try {
+    const user = mfaContext(req, res);
+    if (!user) return;
+    const { code } = mfaCodeSchema.parse(req.body);
+    const credential = await getMfaCredential(user.id);
+    if (!credential || credential.enabled) {
+      return res.status(409).json({ error: 'Run MFA setup first' });
+    }
+    const secret = decryptSecret(credential.secretEncrypted);
+    if (!verifyTotp(secret, code)) {
+      return res.status(401).json({ error: 'Invalid MFA code' });
+    }
+    const { codes, hashes } = generateRecoveryCodes();
+    await setMfaRecoveryCodes(user.id, hashes);
+    await setMfaEnabled(user.id, true);
+    await recordAuditEvent({
+      userId: user.id,
+      organizationId: user.organizationId ?? null,
+      eventType: 'mfa_enrolled',
+    });
+    res.json({ enabled: true, recoveryCodes: codes });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+}
+
+/** Disables MFA after verifying a current TOTP or recovery code. */
+export async function mfaDisableHandler(req: AuthRequest, res: Response) {
+  try {
+    const user = mfaContext(req, res);
+    if (!user) return;
+    const { code } = mfaCodeSchema.parse(req.body);
+    const credential = await getMfaCredential(user.id);
+    if (!credential?.enabled) {
+      return res.status(409).json({ error: 'MFA is not enabled' });
+    }
+    const matched = classifyMfaCode(
+      {
+        secretBase32: decryptSecret(credential.secretEncrypted),
+        recoveryHashes: credential.recoveryCodeHashes ?? [],
+      },
+      code,
+    );
+    if (!matched) {
+      return res.status(401).json({ error: 'Invalid MFA code' });
+    }
+    if (matched.kind === 'recovery' && matched.hash) {
+      await consumeRecoveryCode(user.id, matched.hash);
+    }
+    await setMfaEnabled(user.id, false);
+    await recordAuditEvent({
+      userId: user.id,
+      organizationId: user.organizationId ?? null,
+      eventType: 'mfa_disabled',
+    });
+    res.json({ enabled: false });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message });
+  }
+}
+
+export async function mfaStatusHandler(req: AuthRequest, res: Response) {
+  try {
+    const user = mfaContext(req, res);
+    if (!user) return;
+    const credential = await getMfaCredential(user.id);
+    res.json({ enabled: credential?.enabled ?? false });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

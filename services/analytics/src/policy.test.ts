@@ -3,8 +3,10 @@ import {
   DEFAULT_ENGAGEMENT_DAYS,
   MAX_ENGAGEMENT_DAYS,
   canViewCourseAnalytics,
+  composeKpis,
   isUuid,
   parseEngagementDays,
+  ratePercent,
   scorePercent,
 } from './policy';
 
@@ -78,5 +80,51 @@ describe('scorePercent', () => {
     expect(scorePercent(undefined, 10)).toBeNull();
     expect(scorePercent(5, 0)).toBeNull();
     expect(scorePercent(5, null)).toBeNull();
+  });
+});
+
+describe('KPI reporting', () => {
+  const counts = {
+    totalUsers: 100,
+    verifiedUsers: 80,
+    dau: 12,
+    mau: 55,
+    activeUsersInWindow: 30,
+    totalCourses: 10,
+    activeCourses: 8,
+    totalEnrollments: 200,
+    completedEnrollments: 50,
+    activeAssignments: 20,
+    expectedSubmissions: 400,
+    submissions: 300,
+    onTimeSubmissions: 240,
+    assessmentAttempts: 100,
+    assessmentPassed: 70,
+  };
+
+  it('computes rates as percentages', () => {
+    const kpis = composeKpis(counts, 30, new Date('2026-12-09T12:00:00Z'));
+    expect(kpis.enrollments.completionRate).toBe(25);
+    expect(kpis.assignments.submissionRate).toBe(75);
+    expect(kpis.assignments.onTimeRate).toBe(60);
+    expect(kpis.assessments.passRate).toBe(70);
+    expect(kpis.users.dau).toBe(12);
+    expect(kpis.users.mau).toBe(55);
+    expect(kpis.window.from).toBe('2026-11-09T12:00:00.000Z');
+  });
+
+  it('returns null rates for empty denominators', () => {
+    const empty = { ...counts, totalEnrollments: 0, expectedSubmissions: 0, assessmentAttempts: 0 };
+    const kpis = composeKpis(empty, 7);
+    expect(kpis.enrollments.completionRate).toBeNull();
+    expect(kpis.assignments.submissionRate).toBeNull();
+    expect(kpis.assessments.passRate).toBeNull();
+  });
+
+  it('ratePercent handles edge cases', () => {
+    expect(ratePercent(1, 3)).toBe(33.33);
+    expect(ratePercent(0, 5)).toBe(0);
+    expect(ratePercent(5, 0)).toBeNull();
+    expect(ratePercent(Number.NaN, 5)).toBeNull();
   });
 });

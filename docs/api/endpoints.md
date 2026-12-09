@@ -165,6 +165,14 @@ dashboard for all roles.
 | GET | `/courses/:courseId/analytics/students` | Teacher/Admin | Student performance |
 | GET | `/courses/:courseId/analytics/assignments` | Teacher/Admin | Assignment performance |
 | GET | `/courses/:courseId/analytics/engagement` | Teacher/Admin | Course engagement (`?days=`, default 30, max 365) |
+| GET | `/kpis` | `analytics:export` | Organization KPI report (`?days=`, default 30, max 365) |
+
+`GET /kpis` returns DAU/MAU (distinct users with an authentication session),
+user/course/enrollment counts, course completion rate (completed enrollments /
+total), assignment submission and on-time rates (submissions / active
+assignments × active enrollments), and assessment pass rate (passed submitted
+quiz attempts / all submitted attempts). Rates are `null` when the denominator
+is zero; each KPI includes its definition in the response.
 
 All analytics routes require organization context. The course must belong to the
 caller's organization and the caller must be its owning teacher or an
@@ -189,6 +197,23 @@ cookie. Refresh tokens live in the httpOnly `edunet_refresh` cookie scoped to
 | GET | `/sessions` | Bearer | List active device sessions |
 | DELETE | `/sessions/:id` | Bearer | Revoke one session |
 | GET | `/audit-events` | Admin | List identity audit events |
+| POST | `/mfa/setup` | Bearer | Generate a pending TOTP secret + otpauth URL |
+| POST | `/mfa/enable` | Bearer | Verify a TOTP code, enable MFA, return one-time recovery codes |
+| POST | `/mfa/disable` | Bearer | Disable MFA after a valid TOTP or recovery code |
+| GET | `/mfa/status` | Bearer | Report whether MFA is enabled |
+
+`POST /login` accepts an optional `mfaCode` field (6-digit TOTP or a
+`XXXX-XXXX-XXXX-XXXX` recovery code). When the account has MFA enabled and no
+code is supplied the response is `401` with `code: "mfa_required"`; a wrong
+code returns `code: "mfa_invalid"`. Recovery codes are single-use. Secrets are
+stored AES-256-GCM encrypted with a key derived from `JWT_SECRET`; only
+SHA-256 hashes of recovery codes are persisted.
+
+A successful login response may include `suspiciousLogin: true` and a
+`securityFlags` array (`new_ip_address`, `new_device`,
+`post_failure_success`) when the IP/device context is unseen in the last 90
+days of successful logins or follows a burst of failures; the same flags are
+recorded as a `suspicious_login` audit event.
 
 ## Courses extensions (`/api/courses`)
 
@@ -264,7 +289,9 @@ unknown fields (including `courseId`, `moduleId` and `deletedAt`) are ignored.
 
 `AI_REQUIRE_CONSENT` defaults to true in production. Every call is scoped to the
 authenticated user and organization. A recorded, unrevoked `ai_processing`
-consent is required; unsafe or crisis input bypasses model generation.
+consent is required; unsafe or crisis input bypasses model generation. Messages
+flagged `requiresHuman` (crisis or abuse) also open an urgent `safety` support
+ticket so a human follows up; the ticket carries only the PII-redacted excerpt.
 
 | Method | Endpoint | Auth | Description |
 |--------|----------|------|-------------|

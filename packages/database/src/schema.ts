@@ -249,6 +249,20 @@ export const identityTokens = pgTable('identity_tokens', {
   userIdKindIdx: index('identity_tokens_user_kind_idx').on(table.userId, table.kind),
 }));
 
+// Multi-factor authentication (TOTP). The secret is stored AES-256-GCM
+// encrypted; recovery codes are stored as SHA-256 hashes, single-use.
+export const userMfaCredentials = pgTable('user_mfa_credentials', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }).notNull(),
+  secretEncrypted: text('secret_encrypted').notNull(),
+  enabled: boolean('enabled').default(false).notNull(),
+  recoveryCodeHashes: jsonb('recovery_code_hashes').$type<string[]>().default([]).notNull(),
+  createdAt: timestamp('created_at').defaultNow().notNull(),
+  updatedAt: timestamp('updated_at').defaultNow().notNull(),
+}, (table) => ({
+  userIdx: unique('user_mfa_credentials_user_unique').on(table.userId),
+}));
+
 // Identity: device/session registry backing refresh-token revocation and
 // device management. One row per established login session.
 export const sessions = pgTable('sessions', {

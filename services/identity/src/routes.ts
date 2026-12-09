@@ -11,10 +11,14 @@ import {
   listSessionsHandler,
   revokeSessionHandler,
   listAuditHandler,
+  mfaSetupHandler,
+  mfaEnableHandler,
+  mfaDisableHandler,
+  mfaStatusHandler,
 } from './handlers';
 import { authenticate } from './middleware';
 import { authorize } from '@edunet/rbac';
-import { findUserById } from './db';
+import { findUserById, getMfaCredential } from './db';
 
 export function registerRoutes(app: any) {
   const router = Router();
@@ -32,12 +36,18 @@ export function registerRoutes(app: any) {
   router.delete('/sessions/:id', authenticate, revokeSessionHandler);
   router.get('/audit-events', authenticate, authorize('admin'), listAuditHandler);
 
+  router.post('/mfa/setup', authenticate, mfaSetupHandler);
+  router.post('/mfa/enable', authenticate, mfaEnableHandler);
+  router.post('/mfa/disable', authenticate, mfaDisableHandler);
+  router.get('/mfa/status', authenticate, mfaStatusHandler);
+
   router.get('/me', authenticate, async (req: any, res: any) => {
     try {
       const user = await findUserById(req.user.id);
       if (!user) {
         return res.status(404).json({ error: 'User not found' });
       }
+      const mfa = await getMfaCredential(user.id);
       res.json({
         id: user.id,
         email: user.email,
@@ -47,6 +57,7 @@ export function registerRoutes(app: any) {
         organizationId: user.organizationId,
         avatarUrl: user.avatarUrl,
         isVerified: user.isVerified,
+        mfaEnabled: mfa?.enabled ?? false,
       });
     } catch (error: any) {
       res.status(500).json({ error: error.message });

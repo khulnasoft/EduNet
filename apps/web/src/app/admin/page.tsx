@@ -33,6 +33,27 @@ interface AdminAuditEvent {
   createdAt?: string;
 }
 
+interface OrganizationKpis {
+  days: number;
+  generatedAt: string;
+  users: { total: number; verified: number; dau: number; mau: number; activeInWindow: number };
+  courses: { total: number; active: number };
+  enrollments: { total: number; completed: number; completionRate: number | null };
+  assignments: {
+    active: number;
+    expectedSubmissions: number;
+    submissions: number;
+    onTimeSubmissions: number;
+    submissionRate: number | null;
+    onTimeRate: number | null;
+  };
+  assessments: { attempts: number; passed: number; passRate: number | null };
+}
+
+function formatPercent(value: number | null): string {
+  return value === null ? '—' : `${value}%`;
+}
+
 function formatDate(value?: string): string {
   if (!value) return '—';
   const date = new Date(value);
@@ -46,9 +67,12 @@ export default function AdminDashboardPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [organizations, setOrganizations] = useState<AdminOrganization[]>([]);
   const [auditEvents, setAuditEvents] = useState<AdminAuditEvent[]>([]);
+  const [kpis, setKpis] = useState<OrganizationKpis | null>(null);
   const [loadingUsers, setLoadingUsers] = useState(true);
   const [loadingOrganizations, setLoadingOrganizations] = useState(true);
   const [loadingAuditEvents, setLoadingAuditEvents] = useState(true);
+  const [loadingKpis, setLoadingKpis] = useState(true);
+  const [kpisError, setKpisError] = useState('');
   const [usersError, setUsersError] = useState('');
   const [organizationsError, setOrganizationsError] = useState('');
   const [auditEventsError, setAuditEventsError] = useState('');
@@ -61,6 +85,7 @@ export default function AdminDashboardPage() {
       setLoadingUsers(false);
       setLoadingOrganizations(false);
       setLoadingAuditEvents(false);
+      setLoadingKpis(false);
       return;
     }
 
@@ -118,9 +143,26 @@ export default function AdminDashboardPage() {
       }
     }
 
+    async function loadKpis() {
+      try {
+        const response = await fetch(apiUrl('/api/analytics/kpis?days=30'), {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error('Unable to load KPIs.');
+        const data = (await response.json()) as OrganizationKpis;
+        if (!cancelled) setKpis(data);
+      } catch (error) {
+        if (!cancelled)
+          setKpisError(error instanceof Error ? error.message : 'Unable to load KPIs.');
+      } finally {
+        if (!cancelled) setLoadingKpis(false);
+      }
+    }
+
     void loadUsers();
     void loadOrganizations();
     void loadAuditEvents();
+    void loadKpis();
     return () => {
       cancelled = true;
     };
@@ -212,6 +254,76 @@ export default function AdminDashboardPage() {
             {actionError}
           </div>
         ) : null}
+
+        <Card>
+          <CardHeader>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              Key metrics (last {kpis?.days ?? 30} days)
+            </h2>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {loadingKpis ? (
+              <p className="text-gray-600">Loading KPIs…</p>
+            ) : kpisError ? (
+              <div
+                role="alert"
+                className="rounded-lg border border-red-200 bg-red-50 p-4 text-red-700"
+              >
+                {kpisError}
+              </div>
+            ) : !kpis ? (
+              <EmptyState
+                title="No KPI data"
+                description="Organization metrics are not available yet."
+              />
+            ) : (
+              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                <div className="rounded-lg border border-neutral-200 p-3">
+                  <dt className="text-xs text-gray-500">Daily active users</dt>
+                  <dd className="text-xl font-semibold text-gray-900">{kpis.users.dau}</dd>
+                </div>
+                <div className="rounded-lg border border-neutral-200 p-3">
+                  <dt className="text-xs text-gray-500">Monthly active users</dt>
+                  <dd className="text-xl font-semibold text-gray-900">{kpis.users.mau}</dd>
+                </div>
+                <div className="rounded-lg border border-neutral-200 p-3">
+                  <dt className="text-xs text-gray-500">Total users</dt>
+                  <dd className="text-xl font-semibold text-gray-900">{kpis.users.total}</dd>
+                </div>
+                <div className="rounded-lg border border-neutral-200 p-3">
+                  <dt className="text-xs text-gray-500">Active courses</dt>
+                  <dd className="text-xl font-semibold text-gray-900">
+                    {kpis.courses.active} / {kpis.courses.total}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-neutral-200 p-3">
+                  <dt className="text-xs text-gray-500">Course completion</dt>
+                  <dd className="text-xl font-semibold text-gray-900">
+                    {formatPercent(kpis.enrollments.completionRate)}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-neutral-200 p-3">
+                  <dt className="text-xs text-gray-500">Assignment submissions</dt>
+                  <dd className="text-xl font-semibold text-gray-900">
+                    {formatPercent(kpis.assignments.submissionRate)}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-neutral-200 p-3">
+                  <dt className="text-xs text-gray-500">On-time submissions</dt>
+                  <dd className="text-xl font-semibold text-gray-900">
+                    {formatPercent(kpis.assignments.onTimeRate)}
+                  </dd>
+                </div>
+                <div className="rounded-lg border border-neutral-200 p-3">
+                  <dt className="text-xs text-gray-500">Assessment pass rate</dt>
+                  <dd className="text-xl font-semibold text-gray-900">
+                    {formatPercent(kpis.assessments.passRate)}
+                  </dd>
+                </div>
+              </dl>
+            )}
+          </CardContent>
+        </Card>
 
         <Card>
           <CardHeader>

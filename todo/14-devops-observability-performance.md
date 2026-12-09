@@ -1,7 +1,7 @@
 # TODO — 14 Devops Observability Performance
 
-- [ ] Docker
-- [ ] CI
+- [x] Docker
+- [x] CI
 - [ ] CD
 - [ ] IaC
 - [ ] staging
@@ -9,8 +9,8 @@
 - [ ] rollback
 - [ ] canary
 - [ ] blue/green
-- [ ] logs
-- [ ] metrics
+- [x] logs
+- [x] metrics
 - [ ] traces
 - [ ] uptime
 - [ ] alerts

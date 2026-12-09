@@ -82,8 +82,21 @@ Ordered by risk. Items marked `[!]` need external infrastructure.
       `services/search/src/normalize.ts`, added whitespace/AND tokenization,
       Bengali digit/zero-width/nukta normalization, LIKE escaping, bounded
       type/sort/pagination parsing and 21 unit tests (2026-10-25).
-- [ ] AI provider configuration and human escalation path.
-- [ ] KPI collection pipeline from persisted data.
+- [x] AI human escalation path: `requiresHuman` flags open urgent `safety`
+      support tickets (2026-12-09, checkpoint 29).
+- [x] KPI reporting pipeline: `GET /api/analytics/kpis` computes DAU/MAU,
+      completion, submission/on-time and pass rates from persisted data;
+      admin KPI cards at `/admin` (2026-12-09, checkpoint 30). Scheduled
+      snapshots/warehouse export remain open.
+- [x] TOTP MFA: `user_mfa_credentials` table, `/api/auth/mfa/*` endpoints,
+      encrypted secrets, single-use recovery codes, login `mfaCode` flow,
+      `/settings` enrollment UI (2026-12-09, checkpoint 31).
+- [x] Suspicious-login detection: login compares IP/device context against
+      90-day history and flags `new_ip_address`, `new_device`,
+      `post_failure_success`; `suspicious_login` audit event + client notice
+      (2026-12-09, checkpoint 32). OAuth/SSO and DAST remain open.
+- [!] AI provider credentials (`AI_GATEWAY_URL`/`AI_GATEWAY_API_KEY`) — external
+      secret required; code path is env-driven and documented.
 - [ ] Pilot cohort/training/support rota; execution remains NOT STARTED.
 
 ## Checkpoint 4 — Documentation truth pass — COMPLETE 2026-10-24
@@ -337,6 +350,50 @@ Ordered by risk. Items marked `[!]` need external infrastructure.
   production build includes `/search`, workspace typecheck 36/36, tests 51/51
   tasks, lint 32/32 (0 errors). PostgreSQL, Docker and Playwright gates remain
   BLOCKED in this sandbox.
+
+## Checkpoint 29 — AI human escalation path — COMPLETE 2026-12-09
+
+- [x] `sendMessageHandler` calls `escalateSafely` whenever `assessSafety`
+      returns `requiresHuman` (crisis or abuse), on both blocked and allowed
+      paths.
+- [x] `buildEscalationTicket` (pure) builds an urgent `safety` ticket subject
+      and description; `createEscalationTicket` writes `support_tickets` plus an
+      internal `support_ticket_messages` note with a 60-minute SLA, scoped to
+      the caller's organization. Only the PII-redacted excerpt is stored.
+- [x] Escalation is best-effort: ticketing failure never blocks the reply and
+      is audited via `recordAuditEvent` (`action: 'escalation'`).
+- [x] 3 new `buildEscalationTicket` tests; ai suite 21/21.
+- [x] Fixed audit gate regression: `cross-spawn` (critical + 2 high) and `ws`
+      (high) advisories via pnpm overrides `^7.1.1` / `^8.23.0` (dev-only
+      transitive deps through eslint/jsdom); `pnpm audit --audit-level=high`
+      passes with 14 moderate remaining.
+- [x] Evidence: typecheck 36/36, lint 32/32 (0 errors), tests 51/51 tasks,
+      build 29/29 (Next.js 16.4.3 production build), `db:check` 6 migrations,
+      `ops:test` and `format:check` PASS, audit PASS. PostgreSQL, Docker and
+      Playwright gates remain BLOCKED in this sandbox.
+
+## Checkpoint 30 — KPI reporting pipeline — COMPLETE 2026-12-09
+
+- [x] `GET /api/analytics/kpis?days=` (default 30, max 365) gated by
+      `analytics:export`; org-scoped counts from persisted `sessions`,
+      `users`, `courses`, `enrollments`, `assignments`, `submissions` and
+      quiz attempts (read-only projections of assessment-owned tables).
+- [x] DAU = distinct users with a session since UTC midnight; MAU = 30-day
+      window; completion = completed enrollments / total; submission and
+      on-time rates = submissions / (active assignments × active
+      enrollments); pass rate = passed submitted attempts / submitted
+      attempts. Rates are `null` on empty denominators; definitions ship in
+      the response.
+- [x] `composeKpis`/`ratePercent` pure policy with 3 new tests; analytics
+      suite 22/22.
+- [x] `/admin` shows KPI cards (DAU, MAU, users, courses, completion,
+      submission, on-time, pass rate) with loading/error/empty states.
+- [x] Upgraded `next` 16.4.3 → 16.4.6 after `next build` raised
+      SecurityFatalError for a known vulnerability; audit moderates dropped
+      14 → 7.
+- [x] Evidence: typecheck+lint 68 tasks 0 errors, tests 51/51, build 29/29
+      (Next.js 16.4.6), `pnpm audit --audit-level=high` PASS. PostgreSQL,
+      Docker and Playwright gates remain BLOCKED in this sandbox.
 
 ## Definition of done for this run
 

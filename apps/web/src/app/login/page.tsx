@@ -8,17 +8,29 @@ export default function LoginPage() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaRequired, setMfaRequired] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setNotice('');
     setIsLoading(true);
 
     try {
-      await login(email, password);
+      const result = await login(email, password, mfaCode || undefined);
+      if (result?.suspiciousLogin) {
+        setNotice(
+          'This login was flagged as unusual (new network or device, or repeated failed attempts). If this was not you, change your password and review your sessions in Settings.',
+        );
+      }
     } catch (err: any) {
+      if (err?.code === 'mfa_required' || err?.code === 'mfa_invalid') {
+        setMfaRequired(true);
+      }
       setError(err.message);
     } finally {
       setIsLoading(false);
@@ -50,7 +62,20 @@ export default function LoginPage() {
               required
               placeholder="••••••••"
             />
+            {mfaRequired && (
+              <Input
+                label="Authentication code"
+                type="text"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={mfaCode}
+                onChange={(e) => setMfaCode(e.target.value)}
+                required={mfaRequired}
+                placeholder="123456 or recovery code"
+              />
+            )}
             {error && <div className="text-red-600 text-sm">{error}</div>}
+            {notice && <div className="text-amber-700 text-sm">{notice}</div>}
             <Button
               type="submit"
               variant="primary"

@@ -22,7 +22,7 @@
     "@edunet/ui": "workspace:*",
     "@edunet/validation": "workspace:*",
     "clsx": "^2.1.0",
-    "next": "^16.4.3",
+    "next": "^16.4.6",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwind-merge": "^2.3.0",

@@ -1,18 +1,18 @@
 # TODO — 03 Identity Rbac
 
-- [ ] registration
-- [ ] login
-- [ ] logout
-- [ ] password reset
-- [ ] verification
-- [ ] OTP
+- [x] registration
+- [x] login
+- [x] logout
+- [x] password reset
+- [x] verification
+- [x] OTP
 - [ ] SSO
 - [ ] OAuth2
 - [ ] OIDC
-- [ ] MFA
+- [x] MFA
 - [ ] biometric boundary
-- [ ] device management
-- [ ] roles
-- [ ] permissions
-- [ ] organization scope
-- [ ] tenant isolation
+- [x] device management
+- [x] roles
+- [x] permissions
+- [x] organization scope
+- [x] tenant isolation

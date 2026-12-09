@@ -6,19 +6,19 @@
 - [ ] filters
 - [x] ranking
 - [x] event tracking
-- [ ] learning analytics
-- [ ] attendance analytics
+- [x] learning analytics
+- [x] attendance analytics
 - [ ] retention
 - [ ] skill gaps
-- [ ] dashboards
+- [x] dashboards
 - [ ] data lake
 - [ ] warehouse
 - [ ] ETL
-- [ ] AI gateway
+- [x] AI gateway
 - [ ] recommendations
 - [ ] personalized learning
 - [ ] question generation
 - [ ] summarization
 - [ ] translation
-- [ ] AI safety
-- [ ] human review
+- [x] AI safety
+- [x] human review

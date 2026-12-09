@@ -9,6 +9,7 @@ import {
   archiveConversation,
   closeDb,
   createConversation,
+  createEscalationTicket,
   getConversation,
   getPromptTemplate,
   getUsageToday,
@@ -24,6 +25,7 @@ import {
 } from './db';
 import {
   assessSafety,
+  buildEscalationTicket,
   buildPrompt,
   checkQuota,
   crisisResponse,
@@ -34,6 +36,7 @@ import {
   type ContextChunk,
   type ModelCandidate,
   type PromptMessage,
+  type SafetyCategory,
 } from './logic';
 import { ProviderUnavailableError, generateWithFallback } from './provider';
 
@@ -136,6 +139,43 @@ async function usageSafely(input: Parameters<typeof recordUsage>[0]): Promise<vo
   }
 }
 
+/**
+ * Routes a `requiresHuman` flag to the support desk as an urgent 'safety'
+ * ticket. Best-effort: a ticketing failure must never block the crisis reply,
+ * but it is audited so the gap is visible.
+ */
+async function escalateSafely(input: {
+  organizationId: string;
+  userId: string;
+  conversationId: string;
+  categories: readonly SafetyCategory[];
+  redactedExcerpt: string;
+}): Promise<void> {
+  try {
+    const ticket = buildEscalationTicket({
+      categories: input.categories,
+      conversationId: input.conversationId,
+      redactedExcerpt: input.redactedExcerpt,
+    });
+    await createEscalationTicket({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      subject: ticket.subject,
+      description: ticket.description,
+      category: ticket.category,
+    });
+    await auditSafely({
+      organizationId: input.organizationId,
+      userId: input.userId,
+      action: 'escalation',
+      input: input.redactedExcerpt,
+      reason: input.categories.join(',') || 'requires_human',
+    });
+  } catch {
+    // Escalation is best-effort; the flagged response is still returned.
+  }
+}
+
 export async function listConversationsHandler(req: AuthRequest, res: Response) {
   const ctx = context(req, res);
   if (!ctx) return;
@@ -232,6 +272,16 @@ export async function sendMessageHandler(req: AuthRequest, res: Response) {
       categories: safety.categories,
       requiresHuman: safety.requiresHuman,
     };
+
+    if (safety.requiresHuman) {
+      await escalateSafely({
+        organizationId: ctx.organizationId,
+        userId: ctx.user.id,
+        conversationId: conversation.id,
+        categories: safety.categories,
+        redactedExcerpt: safety.redacted,
+      });
+    }
 
     if (!safety.allowed) {
       await saveMessage({

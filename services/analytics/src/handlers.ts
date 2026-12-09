@@ -2,15 +2,18 @@ import { Request, Response } from 'express';
 import {
   findCourseForAnalytics,
   getCourseAnalytics,
+  getOrganizationKpiCounts,
   getStudentPerformance,
   getAssignmentPerformance,
   getCourseEngagement,
 } from './db';
 import {
   canViewCourseAnalytics,
+  composeKpis,
   isUuid,
   parseEngagementDays,
 } from './policy';
+import { hasPermission } from '@edunet/rbac';
 
 export interface AuthRequest extends Request {
   user?: {
@@ -111,5 +114,34 @@ export async function getCourseEngagementHandler(req: AuthRequest, res: Response
     );
   } catch {
     res.status(500).json({ error: 'Unable to load course engagement' });
+  }
+}
+
+/**
+ * Organization-wide KPI report. Restricted to roles holding analytics:export
+ * (institution/national admins); teachers keep course-scoped analytics only.
+ */
+export async function getOrganizationKpisHandler(req: AuthRequest, res: Response) {
+  const organizationId = req.user?.organizationId;
+  if (!organizationId || !req.user) {
+    return res.status(403).json({ error: 'Organization context required' });
+  }
+  if (!hasPermission(req.user.role, 'analytics:export')) {
+    return res.status(403).json({ error: 'Forbidden' });
+  }
+
+  let days: number;
+  try {
+    days = parseEngagementDays(req.query.days);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Invalid days';
+    return res.status(400).json({ error: message });
+  }
+
+  try {
+    const counts = await getOrganizationKpiCounts(organizationId, days);
+    return res.json(composeKpis(counts, days));
+  } catch {
+    return res.status(500).json({ error: 'Unable to load organization KPIs' });
   }
 }

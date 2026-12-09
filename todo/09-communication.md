@@ -1,18 +1,18 @@
 # TODO — 09 Communication
 
-- [ ] direct chat
-- [ ] group chat
-- [ ] forums
-- [ ] threads
-- [ ] replies
+- [x] direct chat
+- [x] group chat
+- [x] forums
+- [x] threads
+- [x] replies
 - [ ] mentions
 - [ ] attachments
-- [ ] moderation
-- [ ] reporting
-- [ ] blocking
-- [ ] notifications
+- [x] moderation
+- [x] reporting
+- [x] blocking
+- [x] notifications
 - [ ] email
 - [ ] SMS
 - [ ] push
-- [ ] calendar
-- [ ] reminders
+- [x] calendar
+- [x] reminders
