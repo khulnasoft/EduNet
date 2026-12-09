@@ -20,8 +20,9 @@ Status: authenticated core and CSP are hardened; httpOnly token storage and shar
 | Production tokens | Password-reset/verification tokens are never returned in production, even if delivery is misconfigured                               |
 | Sessions          | Device sessions can be listed and revoked                                                                                            |
 | Audit             | Identity events persisted in `identity_audit_events`                                                                                 |
+| MFA (TOTP)        | Optional per-user TOTP via `/api/auth/mfa/*`; secrets AES-256-GCM encrypted; single-use recovery codes; login returns `mfa_required`/`mfa_invalid` without issuing tokens |
 
-Outstanding: MFA, OAuth/OIDC/SSO, suspicious-login detection, native
+Outstanding: OAuth/OIDC/SSO, suspicious-login detection, native
 bcrypt/argon2id, and a real email/SMS delivery provider.
 
 ## 2. Authorization
@@ -98,7 +99,7 @@ There is no application-level field encryption yet.
 | Logging of secrets | Reviewed paths avoid logging tokens/keys                                                                               |
 
 Remaining launch blockers: shared rate-limit store before running more than
-one gateway replica, DAST, MFA, and a transactional email/SMS provider. Token
+one gateway replica, DAST, and a transactional email/SMS provider. Token
 storage now uses httpOnly cookies (access plus path-scoped refresh), with the
 web client keeping only the access token in memory; CSP and dependency/image
 scanning are implemented in the repository and CI; the first green CI run is
@@ -111,7 +112,7 @@ still required evidence.
 | Cross-tenant read via missing predicate  | Critical | RBAC, integration tests, review                 | Medium until every handler is covered |
 | Forged token due to weak secret          | Critical | Required env secret, placeholder rejection      | Low                                   |
 | Refresh-token replay                     | High     | Token-kind claim, session revocation            | Low                                   |
-| Account takeover via credential stuffing | High     | Lockout, audit, gateway rate limit              | Medium (no MFA)                       |
+| Account takeover via credential stuffing | High     | Lockout, audit, gateway rate limit, optional TOTP MFA | Medium-Low (MFA opt-in)         |
 | Uploaded malware / XSS via SVG           | High     | MIME allowlist, private signed access           | Medium (no AV scanner)                |
 | AI prompt injection                      | High     | System prompt, output screening, no tool access | Medium                                |
 | AI harmful advice to a minor             | Critical | Crisis short-circuit, consent, human escalation | Medium                                |
@@ -127,7 +128,7 @@ still required evidence.
   resources and media.
 - Implemented in CI: dependency audit, gitleaks secret scan, container Trivy
   scan, migration checks, PostgreSQL integration tests.
-- Missing: ZAP/DAST, fuzzing, MFA tests, shared rate-limit tests, and a real
+- Missing: ZAP/DAST, fuzzing, shared rate-limit tests, and a real
   staging CSP/header verification run.
 
 ## 9. Incident Response

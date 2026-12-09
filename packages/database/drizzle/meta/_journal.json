@@ -43,6 +43,13 @@
       "when": 1792920000000,
       "tag": "0005_trigram_search",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796842443505,
+      "tag": "0006_clumsy_genesis",
+      "breakpoints": true
     }
   ]
 }

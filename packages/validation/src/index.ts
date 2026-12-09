@@ -29,6 +29,12 @@ export const userSchema = z.object({
 export const loginSchema = z.object({
   email: z.string().email(),
   password: z.string().min(8),
+  // TOTP code or a recovery code when the account has MFA enabled.
+  mfaCode: z.string().min(6).max(64).optional(),
+});
+
+export const mfaCodeSchema = z.object({
+  code: z.string().min(6).max(64),
 });
 
 export const registerSchema = z.object({

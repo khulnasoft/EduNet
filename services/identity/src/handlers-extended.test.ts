@@ -19,6 +19,12 @@ vi.mock('./db', () => {
     revokeSession: vi.fn(async () => null),
     revokeAllSessions: vi.fn(async () => undefined),
     listAuditEvents: vi.fn(async () => []),
+    getMfaCredential: vi.fn(async () => null),
+    upsertMfaSecret: vi.fn(),
+    setMfaRecoveryCodes: vi.fn(),
+    setMfaEnabled: vi.fn(),
+    consumeRecoveryCode: vi.fn(),
+    deleteMfaCredential: vi.fn(),
   };
 });
 
@@ -45,7 +51,11 @@ import {
   listRecentFailedLogins,
   createIdentityToken,
   createSession,
+  getMfaCredential,
+  consumeRecoveryCode,
 } from './db';
+import { hashPassword } from './auth';
+import { encryptSecret, generateRecoveryCodes, sha256Hex, totpCode } from './mfa';
 
 const TEST_ENV = { JWT_SECRET: 'identity-handlers-test-secret-with-entropy-32' };
 
@@ -260,5 +270,90 @@ describe('verify + audit access', () => {
     const { res, last } = fakeRes();
     await revokeSessionHandler(fakeReq({ params: { id: 'does-not-exist' } }), res as never);
     expect(last().status).toBe(404);
+  });
+});
+
+describe('login with MFA', () => {
+  const PASSWORD = 'Correct-Horse-1';
+  let passwordHash: string;
+  let mfaSecret: string;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    process.env.JWT_SECRET = TEST_ENV.JWT_SECRET;
+    process.env.BCRYPT_COST = '4';
+    passwordHash = await hashPassword(PASSWORD);
+    mfaSecret = 'JBSWY3DPEHPK3PXP';
+  });
+
+  function mfaUser() {
+    return {
+      id: 'user-mfa',
+      email: 'mfa@school.edu',
+      organizationId: 'org-1',
+      passwordHash,
+      role: 'student',
+    } as never;
+  }
+
+  function enabledCredential() {
+    return {
+      userId: 'user-mfa',
+      enabled: true,
+      secretEncrypted: encryptSecret(mfaSecret),
+      recoveryCodeHashes: [],
+    } as never;
+  }
+
+  it('rejects login without an MFA code and issues no tokens', async () => {
+    vi.mocked(findUserByEmail).mockResolvedValue(mfaUser());
+    vi.mocked(getMfaCredential).mockResolvedValue(enabledCredential());
+    const { res, last } = fakeRes();
+    await loginHandler(fakeReq({ body: { email: 'mfa@school.edu', password: PASSWORD } }), res as never);
+    expect(last().status).toBe(401);
+    expect((last().body as { code?: string }).code).toBe('mfa_required');
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it('rejects an invalid MFA code', async () => {
+    vi.mocked(findUserByEmail).mockResolvedValue(mfaUser());
+    vi.mocked(getMfaCredential).mockResolvedValue(enabledCredential());
+    const { res, last } = fakeRes();
+    await loginHandler(
+      fakeReq({ body: { email: 'mfa@school.edu', password: PASSWORD, mfaCode: '000000' } }),
+      res as never,
+    );
+    expect(last().status).toBe(401);
+    expect((last().body as { code?: string }).code).toBe('mfa_invalid');
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it('completes login with a valid TOTP code', async () => {
+    vi.mocked(findUserByEmail).mockResolvedValue(mfaUser());
+    vi.mocked(getMfaCredential).mockResolvedValue(enabledCredential());
+    const { res, last } = fakeRes();
+    await loginHandler(
+      fakeReq({ body: { email: 'mfa@school.edu', password: PASSWORD, mfaCode: totpCode(mfaSecret) } }),
+      res as never,
+    );
+    expect((last().body as { token?: string }).token).toBeTruthy();
+    expect(createSession).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts a recovery code once and consumes it', async () => {
+    const { codes, hashes } = generateRecoveryCodes(1);
+    vi.mocked(findUserByEmail).mockResolvedValue(mfaUser());
+    vi.mocked(getMfaCredential).mockResolvedValue({
+      ...(enabledCredential() as object),
+      recoveryCodeHashes: hashes,
+    } as never);
+    const { res, last } = fakeRes();
+    await loginHandler(
+      fakeReq({ body: { email: 'mfa@school.edu', password: PASSWORD, mfaCode: codes[0] } }),
+      res as never,
+    );
+    expect((last().body as { token?: string }).token).toBeTruthy();
+    expect(consumeRecoveryCode).toHaveBeenCalledWith('user-mfa', hashes[0]);
+    expect(sha256Hex(codes[0]!)).toBe(hashes[0]);
   });
 });

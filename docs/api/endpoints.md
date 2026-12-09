@@ -197,6 +197,17 @@ cookie. Refresh tokens live in the httpOnly `edunet_refresh` cookie scoped to
 | GET | `/sessions` | Bearer | List active device sessions |
 | DELETE | `/sessions/:id` | Bearer | Revoke one session |
 | GET | `/audit-events` | Admin | List identity audit events |
+| POST | `/mfa/setup` | Bearer | Generate a pending TOTP secret + otpauth URL |
+| POST | `/mfa/enable` | Bearer | Verify a TOTP code, enable MFA, return one-time recovery codes |
+| POST | `/mfa/disable` | Bearer | Disable MFA after a valid TOTP or recovery code |
+| GET | `/mfa/status` | Bearer | Report whether MFA is enabled |
+
+`POST /login` accepts an optional `mfaCode` field (6-digit TOTP or a
+`XXXX-XXXX-XXXX-XXXX` recovery code). When the account has MFA enabled and no
+code is supplied the response is `401` with `code: "mfa_required"`; a wrong
+code returns `code: "mfa_invalid"`. Recovery codes are single-use. Secrets are
+stored AES-256-GCM encrypted with a key derived from `JWT_SECRET`; only
+SHA-256 hashes of recovery codes are persisted.
 
 ## Courses extensions (`/api/courses`)
 

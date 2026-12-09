@@ -1,5 +1,5 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { users, organizations, identityAuditEvents, identityTokens, sessions } from '@edunet/database';
+import { users, organizations, identityAuditEvents, identityTokens, sessions, userMfaCredentials } from '@edunet/database';
 import { eq, and, isNull, gte, desc, sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import type { TokenKind } from './security';
@@ -85,7 +85,9 @@ export type AuditEventType =
   | 'phone_verification_confirmed'
   | 'session_revoked'
   | 'logout'
-  | 'lockout';
+  | 'lockout'
+  | 'mfa_enrolled'
+  | 'mfa_disabled';
 
 export async function recordAuditEvent(data: {
   userId?: string | null;
@@ -290,4 +292,71 @@ export async function listAuditEvents(options: {
     .orderBy(desc(identityAuditEvents.createdAt))
     .limit(Math.min(options.limit ?? 50, 200))
     .offset(options.offset ?? 0);
+}
+
+// ---------------------------------------------------------------------------
+// MFA credentials (TOTP secret encrypted at rest, hashed recovery codes)
+// ---------------------------------------------------------------------------
+
+export async function getMfaCredential(userId: string) {
+  const db = getDb();
+  const [row] = await db
+    .select()
+    .from(userMfaCredentials)
+    .where(eq(userMfaCredentials.userId, userId))
+    .limit(1);
+  return row ?? null;
+}
+
+/** Creates or replaces the pending secret; always resets to disabled. */
+export async function upsertMfaSecret(userId: string, secretEncrypted: string) {
+  const db = getDb();
+  const [row] = await db
+    .insert(userMfaCredentials)
+    .values({ userId, secretEncrypted, enabled: false, recoveryCodeHashes: [], updatedAt: new Date() })
+    .onConflictDoUpdate({
+      target: userMfaCredentials.userId,
+      set: { secretEncrypted, enabled: false, recoveryCodeHashes: [], updatedAt: new Date() },
+    })
+    .returning();
+  return row!;
+}
+
+export async function setMfaRecoveryCodes(userId: string, hashes: string[]) {
+  const db = getDb();
+  const [row] = await db
+    .update(userMfaCredentials)
+    .set({ recoveryCodeHashes: hashes, updatedAt: new Date() })
+    .where(eq(userMfaCredentials.userId, userId))
+    .returning();
+  return row ?? null;
+}
+
+export async function setMfaEnabled(userId: string, enabled: boolean) {
+  const db = getDb();
+  const [row] = await db
+    .update(userMfaCredentials)
+    .set({ enabled, updatedAt: new Date() })
+    .where(eq(userMfaCredentials.userId, userId))
+    .returning();
+  return row ?? null;
+}
+
+/** Removes a consumed recovery-code hash; returns the updated row or null. */
+export async function consumeRecoveryCode(userId: string, hash: string) {
+  const db = getDb();
+  const credential = await getMfaCredential(userId);
+  if (!credential) return null;
+  const remaining = (credential.recoveryCodeHashes ?? []).filter((entry) => entry !== hash);
+  const [row] = await db
+    .update(userMfaCredentials)
+    .set({ recoveryCodeHashes: remaining, updatedAt: new Date() })
+    .where(eq(userMfaCredentials.userId, userId))
+    .returning();
+  return row ?? null;
+}
+
+export async function deleteMfaCredential(userId: string) {
+  const db = getDb();
+  await db.delete(userMfaCredentials).where(eq(userMfaCredentials.userId, userId));
 }

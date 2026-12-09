@@ -88,6 +88,10 @@ Ordered by risk. Items marked `[!]` need external infrastructure.
       completion, submission/on-time and pass rates from persisted data;
       admin KPI cards at `/admin` (2026-12-09, checkpoint 30). Scheduled
       snapshots/warehouse export remain open.
+- [x] TOTP MFA: `user_mfa_credentials` table, `/api/auth/mfa/*` endpoints,
+      encrypted secrets, single-use recovery codes, login `mfaCode` flow,
+      `/settings` enrollment UI (2026-12-09, checkpoint 31). OAuth/SSO and
+      DAST remain open.
 - [!] AI provider credentials (`AI_GATEWAY_URL`/`AI_GATEWAY_API_KEY`) — external
       secret required; code path is env-driven and documented.
 - [ ] Pilot cohort/training/support rota; execution remains NOT STARTED.

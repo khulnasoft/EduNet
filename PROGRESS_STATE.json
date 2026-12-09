@@ -3,7 +3,7 @@
   "schemaVersion": "1.0.0",
   "project": "EduNet",
   "purpose": "Canonical resumable execution state for autonomous agents. Update after every meaningful checkpoint.",
-  "lastUpdated": "2026-12-09T18:55:00Z",
+  "lastUpdated": "2026-12-09T19:05:00Z",
   "repository": {
     "path": "/vercel/share/v0-project",
     "remote": "https://github.com/iscexpo-dev/EduNet.git",
@@ -16,7 +16,7 @@
     "verifiedCommit": "ce3d24e",
     "observedHead": "dc3616c",
     "currentWorkCommitted": false,
-    "pushStatus": "NOT PUSHED — repository history is PR-based (merge commits); direct push to main not performed"
+    "pushStatus": "NOT PUSHED \u2014 repository history is PR-based (merge commits); direct push to main not performed"
   },
   "environment": {
     "os": "linux",
@@ -72,7 +72,7 @@
     "audit": {
       "status": "PASS",
       "command": "pnpm audit --audit-level=high",
-      "evidence": "0 high/critical after cross-spawn ^7.1.1, ws ^8.23.0 and Next.js 16.4.3→16.4.6 security upgrade; 7 moderate remain (2026-12-09)"
+      "evidence": "0 high/critical after cross-spawn ^7.1.1, ws ^8.23.0 and Next.js 16.4.3\u219216.4.6 security upgrade; 7 moderate remain (2026-12-09)"
     },
     "migrationStaticCheck": {
       "status": "PASS",
@@ -289,10 +289,10 @@
     }
   },
   "activeCheckpoint": {
-    "id": "checkpoint-30-kpi-pipeline",
-    "description": "Added org KPI pipeline: GET /api/analytics/kpis (analytics:export) computes DAU/MAU from sessions, completion from enrollments, submission/on-time rates from assignments+submissions, pass rate from quiz attempts via read-only projections; composeKpis/ratePercent pure policy + 3 tests; admin /admin KPI cards; upgraded Next.js 16.4.3→16.4.6 for a security advisory.",
-    "startedAt": "2026-12-09T18:40:00Z",
-    "completedAt": "2026-12-09T18:55:00Z",
+    "id": "checkpoint-31-totp-mfa",
+    "description": "Added optional TOTP MFA end-to-end: user_mfa_credentials table (migration 0006), AES-256-GCM-encrypted secrets keyed from JWT_SECRET, single-use SHA-256-hashed recovery codes, /api/auth/mfa/{setup,enable,disable,status} endpoints, login mfaCode flow returning mfa_required/mfa_invalid without issuing tokens, web login MFA field, /settings enrollment UI, RFC 6238 unit tests + login MFA handler tests.",
+    "startedAt": "2026-12-09T18:55:00Z",
+    "completedAt": "2026-12-09T19:05:00Z",
     "status": "COMPLETE"
   },
   "checkpoints": [
@@ -815,7 +815,7 @@
     {
       "id": "checkpoint-30-kpi-pipeline",
       "at": "2026-12-09T18:55:00Z",
-      "summary": "Wired the KPI reporting pipeline: GET /api/analytics/kpis (requires analytics:export) returns an org-scoped report computed from persisted data — DAU/MAU/window-active users from sessions, user/course/enrollment counts, course completion rate (completed enrollments), assignment submission and on-time rates (submissions vs active assignments x active enrollments), and assessment pass rate (passed submitted quiz attempts via read-only table projections). composeKpis/ratePercent are pure and unit-tested; rates are null on empty denominators and each KPI ships its definition. Admin /admin page shows KPI cards with loading/error/empty states. Also upgraded next 16.4.3→16.4.6 after the build's security check flagged a known vulnerability (SecurityFatalError); audit moderates dropped 14→7.",
+      "summary": "Wired the KPI reporting pipeline: GET /api/analytics/kpis (requires analytics:export) returns an org-scoped report computed from persisted data \u2014 DAU/MAU/window-active users from sessions, user/course/enrollment counts, course completion rate (completed enrollments), assignment submission and on-time rates (submissions vs active assignments x active enrollments), and assessment pass rate (passed submitted quiz attempts via read-only table projections). composeKpis/ratePercent are pure and unit-tested; rates are null on empty denominators and each KPI ships its definition. Admin /admin page shows KPI cards with loading/error/empty states. Also upgraded next 16.4.3\u219216.4.6 after the build's security check flagged a known vulnerability (SecurityFatalError); audit moderates dropped 14\u21927.",
       "evidence": [
         "turbo run typecheck+lint: 68 tasks, 0 errors",
         "turbo run test: 51/51 tasks; analytics 22/22 incl. 3 new KPI tests",
@@ -836,6 +836,36 @@
         "docs/api/endpoints.md",
         "todo/ACTIVE-PLAN.md",
         "PROGRESS_STATE.json"
+      ]
+    },
+    {
+      "id": "checkpoint-31-totp-mfa",
+      "at": "2026-12-09T19:05:00Z",
+      "summary": "Optional per-user TOTP MFA shipped end-to-end. New user_mfa_credentials Drizzle table (migration 0006_clumsy_genesis); services/identity/src/mfa.ts implements RFC 6238 TOTP (HMAC-SHA1, 30s step, \u00b11 period drift), base32, AES-256-GCM secret encryption (scrypt key from JWT_SECRET), recovery-code generation/hashing, and code classification (totp vs recovery). loginHandler verifies password first, then requires a valid TOTP or single-use recovery code when MFA is enabled \u2014 failures audit login_failure with reason mfa_missing/mfa_invalid and issue no tokens. Self-service endpoints POST /mfa/setup, /mfa/enable (returns recovery codes once), /mfa/disable (requires valid code), GET /mfa/status, all behind authenticate; /me now reports mfaEnabled. Web: login() accepts mfaCode and surfaces err.code; login page shows an authenticator-code field on mfa_required/mfa_invalid; new /settings page walks users through enroll (secret + otpauth URL, verify, save recovery codes) and disable. Docs updated (endpoints.md, security.md).",
+      "evidence": [
+        "turbo run typecheck: 36/36 tasks, 0 errors",
+        "turbo run lint: 32/32 tasks, 0 errors (pre-existing warnings only)",
+        "turbo run test --concurrency=2: 51/51 tasks; identity 75/75 incl. 15 mfa.test.ts (RFC 6238 vectors) + 4 login-MFA handler tests",
+        "turbo run build --concurrency=2: 29/29 tasks incl. Next.js 16.4.6 production build with /settings route",
+        "pnpm db:check: 7 migrations consistent (live check skipped, no DATABASE_URL)",
+        "pnpm ops:test PASS; pnpm format:check PASS",
+        "pnpm audit --audit-level=high PASS (7 moderate dev-only remain)"
+      ],
+      "artifacts": [
+        "services/identity/src/mfa.ts",
+        "services/identity/src/mfa.test.ts",
+        "services/identity/src/handlers.ts",
+        "services/identity/src/handlers-extended.test.ts",
+        "services/identity/src/db.ts",
+        "services/identity/src/routes.ts",
+        "packages/database/src/schema.ts",
+        "packages/database/drizzle/0006_clumsy_genesis.sql",
+        "packages/validation/src/index.ts",
+        "packages/auth/src/context.tsx",
+        "apps/web/src/app/login/page.tsx",
+        "apps/web/src/app/settings/page.tsx",
+        "docs/api/endpoints.md",
+        "docs/security/security.md"
       ]
     }
   ],
@@ -866,9 +896,10 @@
     }
   ],
   "nextActions": [
-    "Configure real AI provider credentials (AI_GATEWAY_URL/AI_GATEWAY_API_KEY) — external secret required; escalation path to support desk is now implemented.",
-    "KPI reporting endpoint shipped (checkpoint 30); remaining: scheduled KPI snapshots, warehouse/export pipeline, AI provider credentials, DAST and MFA/SSO.",
-    "Close remaining security hardening: DAST and MFA/SSO."
+    "Configure real AI provider credentials (AI_GATEWAY_URL/AI_GATEWAY_API_KEY) \u2014 external secret required; escalation path to support desk is now implemented.",
+    "KPI endpoint shipped (checkpoint 30); remaining: scheduled KPI snapshots, warehouse/export pipeline.",
+    "TOTP MFA shipped (checkpoint 31); remaining security hardening: OAuth/OIDC/SSO, DAST, suspicious-login detection.",
+    "PostgreSQL/Docker/Playwright gates remain BLOCKED locally (CI-only)."
   ],
   "filesOfRecord": {
     "state": "PROGRESS_STATE.json",

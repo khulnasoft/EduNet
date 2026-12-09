@@ -20,7 +20,7 @@ export interface AuthContextType {
   user: User | null;
   token: string | null;
   isLoading: boolean;
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string, mfaCode?: string) => Promise<void>;
   register: (data: RegisterData) => Promise<void>;
   logout: () => void;
 }
@@ -89,17 +89,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, mfaCode?: string) => {
     const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email, password, mfaCode }),
     });
 
     if (!response.ok) {
-      const error = (await response.json()) as { error: string };
-      throw new Error(error.error || 'Login failed');
+      const error = (await response.json()) as { error: string; code?: string };
+      const err = new Error(error.error || 'Login failed') as Error & { code?: string };
+      err.code = error.code;
+      throw err;
     }
 
     const data = (await response.json()) as { token: string; user: User };
